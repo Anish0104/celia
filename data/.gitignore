@@ -7,3 +7,6 @@ cases.json
 idea_cache.json
 *.tmp
 reader_calls.jsonl
+# Decision engine runtime state (written during demo runs)
+decisions.json
+open_cases.json
