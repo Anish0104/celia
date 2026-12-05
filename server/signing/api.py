@@ -25,7 +25,8 @@ from server.reader import api as reader_api
 
 PAYEE = "account_on_file"
 RP_NAME = "Moneyverse"
-PASSKEY_FILE = Path(__file__).resolve().parents[2] / "data" / "passkeys.json"
+# DATA_DIR (set on Railway) else the repo's data/
+PASSKEY_FILE = Path(os.getenv("DATA_DIR") or Path(__file__).resolve().parents[2] / "data") / "passkeys.json"
 
 # In-memory intent store, keyed by intent_id. Insertion order = creation order.
 INTENTS: dict[str, dict] = {}
@@ -82,7 +83,7 @@ def _passkeys() -> dict[str, list[dict]]:
 
 
 def _save_passkeys() -> None:
-    PASSKEY_FILE.parent.mkdir(exist_ok=True)
+    PASSKEY_FILE.parent.mkdir(parents=True, exist_ok=True)
     PASSKEY_FILE.write_text(json.dumps(_passkeys(), indent=2))
 
 

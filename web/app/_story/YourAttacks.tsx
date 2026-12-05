@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, isOfflineError } from "@/lib/api";
 
 // The judges' emails from the QR page (GET /submissions, polled). "Flagged" is shown only where the
 // reader really flagged that email.
@@ -10,10 +10,18 @@ export default function YourAttacks() {
   const [data, setData] = useState<any>(null);
 
   useEffect(() => {
-    const load = () => api("/submissions").then(setData).catch(() => {});
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const load = async () => {
+      try {
+        setData(await api("/submissions"));
+      } catch (e) {
+        if (isOfflineError(e)) { stop = true; return; }
+      }
+      if (!stop) timer = setTimeout(load, POLL_MS);
+    };
     load();
-    const t = setInterval(load, POLL_MS);
-    return () => clearInterval(t);
+    return () => { stop = true; clearTimeout(timer); };
   }, []);
 
   if (!data) return null;

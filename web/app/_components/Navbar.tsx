@@ -9,12 +9,12 @@ import ThemeToggle from "./ThemeToggle";
 // Transparent at the top; a faint rule appears once you scroll. On phones the links move into a
 // full-screen menu that slides in from the right.
 const LINKS = [
-  { id: "case", label: "The case" }, { id: "think", label: "Thinking" }, { id: "approve", label: "Approval" },
+  { id: "case", label: "The case" }, { id: "think", label: "Thinking" }, { id: "call", label: "Call" }, { id: "approve", label: "Approval" },
   { id: "trust", label: "Trust" }, { id: "fool", label: "Try it" },
 ];
 
-function ActivityButton({ onClick }: { onClick: () => void }) {
-  return <button className="text-btn" onClick={onClick} aria-haspopup="dialog">Activity <Arrow size={16} /></button>;
+function ActivityButton({ onClick, tabIndex }: { onClick: () => void; tabIndex?: number }) {
+  return <button className="text-btn" onClick={onClick} aria-haspopup="dialog" tabIndex={tabIndex}>Activity <Arrow size={16} /></button>;
 }
 
 export default function Navbar() {
@@ -74,7 +74,7 @@ export default function Navbar() {
       {LINKS.map((l) => (
         <a key={l.id} className="big-link" href={`/#${l.id}`} onClick={() => setMenu(false)} tabIndex={menu ? 0 : -1}>{l.label}</a>
       ))}
-      <ActivityButton onClick={() => { setMenu(false); setDrawer(true); }} />
+      <ActivityButton onClick={() => { setMenu(false); setDrawer(true); }} tabIndex={menu ? 0 : -1} />
     </div>
     <ActivityDrawer open={drawer} onClose={close} />
     </>

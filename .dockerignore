@@ -1,0 +1,32 @@
+# frontend (deployed on Vercel)
+web/
+**/node_modules/
+
+# local environments and secrets
+.venv/
+.env
+.env.*
+**/.env
+
+# git and caches
+.git/
+.gitignore
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.DS_Store
+
+# data/: only the committed results the server reads (raw datasets, runtime state and local keys stay out)
+data/*
+!data/ar_split.json
+!data/attack_eval.json
+!data/backtest.json
+!data/demo_seed.json
+!data/twin_runs.json
+!data/twin_summary.json
+server/ledger/.dev_signing_key
+
+# not needed by the server
+notebooks/
+docs/
+tests/

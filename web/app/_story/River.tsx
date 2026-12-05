@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { useReducedMotion } from "framer-motion";
 import { usd } from "@/lib/api";
 
 // River of Futures: each idea's simulated paths (decision.futures_preview, [day, cumulative cents])
@@ -45,6 +46,7 @@ export default function River({ decision, styleOf }: { decision: any; styleOf: (
   const ideas: any[] = (decision?.ideas ?? []).filter((i: any) => preview[i.idea_id]?.length);
   const [t, setT] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
+  const reduced = useReducedMotion();
 
   const { xMax, yMax, bands } = useMemo(() => {
     const all = ideas.flatMap((i) => preview[i.idea_id]);
@@ -64,6 +66,7 @@ export default function River({ decision, styleOf }: { decision: any; styleOf: (
 
   // reveal the river left to right whenever a new decision arrives
   useEffect(() => {
+    if (reduced) { setT(1); return; }
     const start = Date.now();
     setT(0);
     const timer = setInterval(() => {
@@ -72,7 +75,7 @@ export default function River({ decision, styleOf }: { decision: any; styleOf: (
       if (p >= 1) clearInterval(timer);
     }, 30);
     return () => clearInterval(timer);
-  }, [decision]);
+  }, [decision, reduced]);
 
   const x = (d: number) => M.l + (d / xMax) * PW;
   const y = (c: number) => M.t + PH - (c / yMax) * PH;
@@ -134,8 +137,9 @@ export default function River({ decision, styleOf }: { decision: any; styleOf: (
           padding: "8px 12px", fontSize: 14, pointerEvents: "none", whiteSpace: "nowrap", border: "1px solid var(--rule)", borderRadius: 10 }}>
           <b>day {Math.round(hoverDay)}</b> · median recovered
           {ideas.map((i) => {
-            const b = bands[i.idea_id][Math.round((hoverDay / xMax) * SAMPLES)];
-            return <div key={i.idea_id}><Swatch s={styleOf(i)} />{i.label}: {usd(b.mid)}</div>;
+            const idx = Math.max(0, Math.min(SAMPLES, Math.round((hoverDay / xMax) * SAMPLES)));
+            const b = bands[i.idea_id]?.[idx];
+            return b ? <div key={i.idea_id}><Swatch s={styleOf(i)} />{i.label}: {usd(b.mid)}</div> : null;
           })}
         </div>
       )}

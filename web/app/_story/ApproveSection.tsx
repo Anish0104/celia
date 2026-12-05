@@ -18,13 +18,18 @@ export default function ApproveSection() {
   const signed = intent?.status === "signed" || intent?.status === "paid";
   const broken = tamper && tamper.valid === false;
 
+  const lt = d.ledgerTamper;
+  const chainBroken = lt && !lt.repaired && (lt.chain?.ok ?? lt.verify?.ok) === false;
+  const brokenAt = lt?.chain?.broken_at ?? lt?.verify?.first_bad_seq;
   const say: Say =
     d.phase === "sending" ? { mood: "thinking", line: "Writing down the exact terms for you to sign…" }
+    : d.phase === "ledger" ? { mood: "thinking", line: "Someone is trying to rewrite the history…" }
+    : chainBroken ? { mood: "blocked", line: `History was rewritten. The chain caught it at event #${brokenAt}.` }
     : broken ? { mood: "blocked", line: "The terms changed after signing. The signature broke, so nothing moves." }
     : intent?.status === "invalid" ? { mood: "blocked", line: "That signature doesn't match the terms. Nothing moves." }
     : outcome ? { mood: "signed", line: `Installment 1 received: ${usd(outcome.actual.recovered_cents)}.`, sub: "Sandbox payment · no real money." }
     : signed ? { mood: "signed", line: `Signed by ${intent.signed_by ?? "you"}. Creating the payment link…` }
-    : intent?.status === "pending" ? { mood: "asking", line: "Waiting for your Face ID on the phone…", sub: `${t.installments} × ${usd(t.amount_each_cents)}` }
+    : intent?.status === "pending" ? { mood: "asking", line: "Waiting for your Face ID on the phone…", sub: t ? `${t.installments} × ${usd(t.amount_each_cents)}` : undefined }
     : dec?.abstain ? { mood: "asking", line: "I won't pick a plan I'm unsure about." }
     : dec && needs ? { mood: "asking", line: "This is over my limit. I need you." }
     : dec ? { mood: "idle", line: "This one is within my limit." }
@@ -32,10 +37,10 @@ export default function ApproveSection() {
   useSay("approve", say);
 
   return (
-    <Section id="approve" label="Approval" title="You approve the exact terms."
+    <Section id="approve" label="Approval" title="You approve the exact terms." mark="exact terms."
       lede={<>Above her limit, Celia stops and asks. You sign the exact plan on your phone with Face ID. Change one cent afterwards
         and the signature breaks.</>}>
-      {!dec && <p className="muted" style={{ margin: 0 }}>Celia hasn&apos;t decided anything yet.</p>}
+      {!dec && <p className="muted" style={{ margin: 0 }}>{d.offline ? "Backend offline." : "Celia hasn't decided anything yet."}</p>}
 
       {dec && !intent && (
         <div className="card">
@@ -69,8 +74,8 @@ export default function ApproveSection() {
             <div className="label">The exact terms</div>
             <Fingerprint hash={intent.hash} ok={!broken && intent.status !== "invalid"} />
           </div>
-          <div className="huge" style={{ margin: "12px 0 8px" }}>{t.installments} × {usd(t.amount_each_cents)}</div>
-          <div className="muted">every {t.interval_days} days from {t.start_date} · total {usd(intent.total_cents)} · paid to the account on file</div>
+          <div className="huge" style={{ margin: "12px 0 8px" }}>{t ? `${t.installments} × ${usd(t.amount_each_cents)}` : "—"}</div>
+          {t && <div className="muted">every {t.interval_days} days from {t.start_date} · total {usd(intent.total_cents)} · paid to the account on file</div>}
 
           <div className="stack" style={{ marginTop: 24 }}>
             {intent.status === "pending" && (
@@ -120,6 +125,7 @@ export default function ApproveSection() {
           )}
         </div>
       )}
+      {dec && <LedgerTamper />}
       {d.error && <p className="red" style={{ fontSize: 16 }}>{d.error}</p>}
     </Section>
   );
@@ -130,4 +136,38 @@ function PhoneQr() {
   const [img, setImg] = useState("");
   useEffect(() => { QRCode.toDataURL(`${window.location.origin}/approve`, { margin: 1, width: 200 }).then(setImg).catch(() => {}); }, []);
   return img ? <img className="qr" src={img} alt="QR code that opens /approve" width={104} height={104} /> : null;
+}
+
+/** The ledger's two layers (POST /ledger/tamper): the app's own database user is refused by MongoDB;
+ *  an admin who forces the edit is caught by the hash chain. Then Repair (POST /ledger/repair). */
+function LedgerTamper() {
+  const d = useDemo();
+  const lt = d.ledgerTamper;
+  const app = lt?.app_attempt;
+  const chain = lt ? (lt.chain ?? { ok: lt.verify?.ok, broken_at: lt.verify?.first_bad_seq }) : null;
+  const repaired = lt?.repaired;
+  return (
+    <div className="card alt">
+      <div className="label">What if someone rewrites the history afterwards?</div>
+      <div className="row" style={{ marginTop: 12 }}>
+        <button className="danger" onClick={d.tamperLedger} disabled={d.busy}>{d.phase === "ledger" ? "Rewriting…" : "Rewrite the ledger"}</button>
+      </div>
+      {lt && (
+        <div className="stack" style={{ marginTop: 16 }}>
+          {app && (app.blocked
+            ? <Status tone="ok" sub={app.why ?? undefined}>Our app tried to change history — refused by MongoDB</Status>
+            : <Status tone="ask" sub={app.note ?? app.error ?? undefined}>Our app&apos;s database user was not stopped</Status>)}
+          {chain && (chain.ok === false
+            ? <Status tone="bad" sub="Every event carries the hash of the one before it, so the edit can't hide.">An admin forced it — caught at event #{chain.broken_at}</Status>
+            : <Status tone="ask">Unexpected: the chain still verifies.</Status>)}
+          {!repaired && chain?.ok === false && (
+            <div className="row"><button className="secondary" onClick={d.repairLedger} disabled={d.busy}>{d.phase === "repairing" ? "Repairing…" : "Repair"}</button></div>
+          )}
+          {repaired && ((repaired.verify?.ok ?? true)
+            ? <Status tone="ok" sub="Demo only: the edited events were put back.">Repaired · the chain verifies again</Status>
+            : <Status tone="bad">Repair didn&apos;t restore the chain</Status>)}
+        </div>
+      )}
+    </div>
+  );
 }

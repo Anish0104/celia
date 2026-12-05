@@ -20,7 +20,7 @@ export default function SubmitQr() {
       onClick={() => setBig(!big)} title={url}>
       <span className="muted" style={{ fontSize: 13, textAlign: "right" }}>Send us a trick email{big && <><br />{url}</>}</span>
       <img src={img} alt={`QR code for ${url}`} width={big ? 300 : 40} height={big ? 300 : 40}
-        style={{ background: "#fff", borderRadius: 6 }} />
+        className="qr-inline" />
     </span>
   );
 }

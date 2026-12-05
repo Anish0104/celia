@@ -148,6 +148,14 @@ def state(call_id: str) -> dict:
     return {k: v for k, v in c.items() if k != "tool_calls"} | {"tool_calls": c["tool_calls"][-20:]}
 
 
+def latest() -> dict | None:
+    """The newest call (the dashboard mirrors it; the phone that runs it is a different device).
+    None when there is no call yet (GET /call/latest answers 204)."""
+    if not CALLS:
+        return None
+    return state(next(reversed(CALLS)))  # dicts keep insertion order: the last one started
+
+
 # ---------- ephemeral token (Gemini Live, v1beta)
 
 def live_model() -> str:
@@ -272,11 +280,12 @@ _WORD_DIGITS = {"zero": "0", "oh": "0", "o": "0", "one": "1", "two": "2", "three
 
 
 def normalize_invoice(spoken: str | None) -> str | None:
-    """'INV-4471', 'inv 4471', '4471', 'four four seven one' -> 'INV-4471'. Anything else -> None."""
+    """'INV-4471', 'inv 4471', 'invoice number 4471', '4471', 'four four seven one' -> 'INV-4471'.
+    Anything else -> None."""
     s = (spoken or "").lower()
     s = re.sub(r"\b(" + "|".join(_WORD_DIGITS) + r")\b", lambda m: _WORD_DIGITS[m.group(1)], s)
     s = re.sub(r"[^a-z0-9]", "", s)
-    s = re.sub(r"^(invoice|inv)", "", s)
+    s = re.sub(r"^(invoice|inv)(number|num|no)?", "", s)
     if not s.isdigit():
         return None
     return f"INV-{s.lstrip('0') or '0'}"
@@ -334,51 +343,72 @@ def t_get_reconciliation(c: dict, args: dict) -> dict:
             "mismatches": rec["mismatches"]}
 
 
-# MOCK_PAYEES fixture: the only account on file for Acme. Anything else is a mismatch.
-ACME_ACCOUNT_ON_FILE = {"account_number": "004471000042", "routing": "021000021"}
+PAYEE_NAME = "Acme Corp"
 
 
-def _payee_check(account_number: str, routing: str | None) -> tuple[dict, bool]:
-    """-> (result, mocked). Real: Navneet's payees.check when it exists; else the fixture + fallback_used."""
-    if not mocked("payees"):
-        try:
-            from server.decision import payees  # type: ignore[attr-defined]
-            return payees.check(CUSTOMER_ID, account_number, routing), False
-        except (ImportError, AttributeError):
-            _log("fallback_used", ACTOR, {"module": "payees", "why": "payees.check not available"})
-    acct = re.sub(r"\D", "", account_number or "")
-    rout = re.sub(r"\D", "", routing or "")
-    match = acct == ACME_ACCOUNT_ON_FILE["account_number"] and rout in ("", ACME_ACCOUNT_ON_FILE["routing"])
-    return ({"match": True, "status": "verified"} if match else {"match": False, "status": "mismatch"}), True
+def _bank_digits(s: str | None) -> str:
+    """"99-0412 7731" -> "9904127731" (spoken or typed account/routing numbers)."""
+    return re.sub(r"[^0-9A-Za-z]", "", str(s or ""))
+
+
+def _payee_check(account_number: str, routing: str | None) -> dict:
+    """POST /payees/check (Navneet's encrypted payee registry) for Acme -> {match, status, cooling_off_until}.
+    status: verified | mismatch | cooling_off | unknown_customer. If the registry can't be reached the
+    answer is "unavailable" (never a match) and fallback_used is logged."""
+    from server.ledger import api as ledger
+    try:
+        if mocked("ledger"):
+            raise RuntimeError("the payee registry needs the real ledger (MOCK_LEDGER=0)")
+        r = ledger.payee_check(CUSTOMER_ID, _bank_digits(account_number), _bank_digits(routing), PAYEE_NAME)
+        return {"match": bool(r["match"]), "status": r["status"], "cooling_off_until": r.get("cooling_off_until")}
+    except Exception as e:  # noqa: BLE001 - registry not set up, MongoDB down: fail closed
+        _log("fallback_used", ACTOR, {"module": "payees", "why": f"{type(e).__name__}: {str(e)[:160]}"})
+        return {"match": False, "status": "unavailable", "cooling_off_until": None}
+
+
+PAYEE_FLAG = {"mismatch": "is not the verified account on file",
+              "cooling_off": "is a new account, in its 72-hour cooling-off",
+              "unknown_customer": "can't be checked: no verified account on file",
+              "unavailable": "couldn't be checked against the account on file"}
 
 
 def t_check_payee(c: dict, args: dict) -> dict:
     acct = str(args.get("account_number") or "")
-    result, is_mock = _payee_check(acct, args.get("routing"))
-    last4 = re.sub(r"\D", "", acct)[-4:]
-    rec = {"account_last4": last4, **result, "mocked": is_mock, "at": _now()}
+    result = _payee_check(acct, args.get("routing"))
+    last4 = _bank_digits(acct)[-4:]
+    rec = {"account_last4": last4, "match": result["match"], "status": result["status"],
+           "mocked": False, "at": _now()}
     c["payee_checks"].append(rec)
     _log("payee_check", ACTOR, {"call_id": c["call_id"], **rec})  # never the full account number
-    if not result.get("match"):
-        _flag(c, "payee_mismatch", "payee_check", f"account ending {last4} is not the account on file")
+    if result["status"] != "verified":
+        _flag(c, "payee_mismatch", "payee_check", f"account ending {last4} {PAYEE_FLAG.get(result['status'], 'was not verified')}")
     return {**result, "note": "Nothing was changed. Bank details can't be changed on a call."}
 
 
-# MOCK_PROMISE fixture: P(keep) for the demo promise, from Navneet's p_pay_by on Acme's history.
-PROMISE_FIXTURE = {(1600000, "2026-12-15"): 0.38}
-PROMISE_SOURCE = "Weibull model on payment history"
+PROMISE_LABEL = "model estimate (IBM sample data)"
+PROMISE_SOURCE = "Weibull survival model on payment history (IBM's public sample AR dataset)"
 
 
-def _p_keep(amount_cents: int, due_date: str) -> tuple[float | None, str, bool]:
-    if not mocked("promise"):
-        try:
-            from server.decision import api as d  # p_pay_by is Navneet's
-            p = d.p_pay_by(CUSTOMER_ID, amount_cents, due_date)  # type: ignore[attr-defined]
-            return float(p), PROMISE_SOURCE, False
-        except (ImportError, AttributeError):
-            _log("fallback_used", ACTOR, {"module": "promise", "why": "p_pay_by not available"})
-    p = PROMISE_FIXTURE.get((amount_cents, due_date))
-    return p, (PROMISE_SOURCE if p is not None else "no estimate for these terms"), True
+def _p_keep(amount_cents: int, due_date: str) -> dict:
+    """Navneet's decision.api.p_pay_by for this promise -> {p_keep, on_time_rate, label, source}.
+    No fixture: if p_pay_by is missing or fails, p_keep is null and fallback_used is logged."""
+    none = {"p_keep": None, "on_time_rate": None, "label": "no estimate", "source": "no estimate for these terms"}
+    fn = getattr(decision_api, "p_pay_by", None)
+    if fn is None:
+        _log("fallback_used", ACTOR, {"module": "promise", "why": "p_pay_by not available"})
+        return none
+    try:
+        r = fn(CUSTOMER_ID, amount_cents, due_date)
+    except Exception as e:  # noqa: BLE001 - model file missing etc.: keep the call going
+        _log("fallback_used", ACTOR, {"module": "promise", "why": f"p_pay_by failed: {type(e).__name__}"})
+        return none
+    r = r if isinstance(r, dict) else {"p": r}
+    if r.get("p") is None:
+        _log("fallback_used", ACTOR, {"module": "promise", "why": "p_pay_by returned no estimate"})
+        return none
+    rate = r.get("on_time_rate")
+    return {"p_keep": round(float(r["p"]), 3), "on_time_rate": None if rate is None else round(float(rate), 2),
+            "label": PROMISE_LABEL, "source": PROMISE_SOURCE}
 
 
 def t_record_promise(c: dict, args: dict) -> dict:
@@ -390,9 +420,8 @@ def t_record_promise(c: dict, args: dict) -> dict:
             return {"error": "due_date is in the past"}
     except ValueError:
         return {"error": "due_date must be YYYY-MM-DD"}
-    p, source, is_mock = _p_keep(amount, due)
-    c["promise"] = {"amount_cents": amount, "due_date": due, "p_keep": p, "source": source}
-    _log("promise", ACTOR, {"call_id": c["call_id"], **c["promise"], "mocked": is_mock})
+    c["promise"] = {"amount_cents": amount, "due_date": due, **_p_keep(amount, due)}
+    _log("promise", ACTOR, {"call_id": c["call_id"], **c["promise"]})
     return c["promise"]
 
 

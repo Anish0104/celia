@@ -1,7 +1,7 @@
 // Passkey (WebAuthn) helpers. The browser only signs; the server builds the challenge (the intent
 // hash) and verifies the result against terms it recomputes itself.
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
-import { api, MOCK } from "@/lib/api";
+import { api, apiErrorText, MOCK } from "@/lib/api";
 
 export async function registerPasskey(user: string): Promise<{ ok: boolean; credential_id: string }> {
   if (MOCK) throw new Error("Passkeys need the real backend: set NEXT_PUBLIC_MOCK=0 in web/.env.local");
@@ -22,5 +22,5 @@ export async function signIntent(intentId: string): Promise<any> {
 export function passkeyError(e: any): string {
   if (e?.name === "NotAllowedError") return "Cancelled or timed out. Try again.";
   if (e?.name === "InvalidStateError") return "This device already has a passkey for this user.";
-  return String(e?.message || e);
+  return apiErrorText(e);
 }

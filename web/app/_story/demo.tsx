@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { api, MOCK } from "@/lib/api";
+import { api, apiErrorText, isOfflineError, MOCK } from "@/lib/api";
 
 // The demo's shared state for sections 1-3 of the story: the case, Celia's decision, the intent the
 // approver signs, the payment and the tamper test. The API calls are the same ones the old dashboard
@@ -10,7 +10,10 @@ export const DEMO_CASE = "case_4471";
 const EMAIL = "acme_attack";
 const POLL_MS = 1500;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-export type Phase = null | "opening" | "reading" | "deciding" | "sending" | "tampering" | "resetting";
+export const CUSTOMER_ID = "C-0042";
+const NEWS_POLL_MS = 1000;
+const NEWS_MAX_MS = 6000;
+export type Phase = null | "opening" | "reading" | "deciding" | "sending" | "tampering" | "resetting" | "news" | "ledger" | "repairing";
 
 function useDemoState() {
   const [health, setHealth] = useState<any>(null);
@@ -23,6 +26,8 @@ function useDemoState() {
   const [payment, setPayment] = useState<any>(null);
   const [outcome, setOutcome] = useState<any>(null);
   const [tamper, setTamper] = useState<any>(null);
+  const [news, setNews] = useState<null | { title: string; changed: boolean | null }>(null);
+  const [ledgerTamper, setLedgerTamper] = useState<any>(null);
   const [phase, setPhase] = useState<Phase>(null);
   const [error, setError] = useState("");
   const paying = useRef(false);
@@ -36,11 +41,15 @@ function useDemoState() {
 
   const step = useCallback(async (p: Phase, fn: () => Promise<void>) => {
     setPhase(p); setError("");
-    try { await fn(); } catch (e: any) { setError(String(e?.message || e)); } finally { setPhase(null); }
+    try { await fn(); } catch (e: any) {
+      if (isOfflineError(e)) setHealth(null);
+      setError(apiErrorText(e));
+    } finally { setPhase(null); }
   }, []);
 
   const clearAfterCase = () => {
-    seq.current++; setDecision(null); setIntent(null); setPayment(null); setOutcome(null); setTamper(null); paying.current = false;
+    seq.current++; setDecision(null); setIntent(null); setPayment(null); setOutcome(null); setTamper(null); setNews(null);
+    paying.current = false;
   };
 
   // 1. the overdue invoice, opened from our own records
@@ -70,7 +79,10 @@ function useDemoState() {
       const d = await api("/decide", { method: "POST", body: { case_id: kase?.case_id ?? DEMO_CASE, assumptions: { p_default: pDefault } } });
       if (mine === seq.current) setDecision(d);
     } catch (e: any) {
-      if (mine === seq.current) setError(String(e?.message || e));
+      if (mine === seq.current) {
+        if (isOfflineError(e)) setHealth(null);
+        setError(apiErrorText(e));
+      }
     } finally {
       if (mine === seq.current) setRerunning(false);
     }
@@ -109,26 +121,62 @@ function useDemoState() {
         await sleep(1500);
         setOutcome(await api(`/payments/mock/${intent.intent_id}/settle`, { method: "POST" }));
         await loadTrust();
-      } catch (e: any) { setError(String(e?.message || e)); }
+      } catch (e: any) {
+        if (isOfflineError(e)) setHealth(null);
+        setError(apiErrorText(e));
+      }
     })();
   }, [intent, loadTrust]);
+
+  // news about Acme lands; Navneet's watcher re-runs the decision. Poll until a new decision appears.
+  const newsArrives = () => step("news", async () => {
+    const latest = () => api(`/decisions/latest?customer_id=${CUSTOMER_ID}`);
+    const before = await latest().catch(() => null);
+    if (!before) throw new Error("No open case to re-run yet: run “Email arrives” first.");
+    const r = await api("/ledger/news", { method: "POST", body: {} });
+    const title = String(r?.news?.title ?? "").replace(/^illustrative:\s*/i, "");
+    setNews({ title, changed: null });
+    for (let waited = 0; waited < NEWS_MAX_MS; waited += NEWS_POLL_MS) {
+      await sleep(NEWS_POLL_MS);
+      const now = await latest().catch(() => null);
+      if (now && now.decision_id !== before.decision_id) {
+        seq.current++; // a slider answer still in flight must not overwrite this one
+        setDecision(now.decision);
+        setNews({ title, changed: true });
+        return;
+      }
+    }
+    setNews({ title, changed: false });
+  });
+
+  // the ledger's two layers: the app's own user is refused by MongoDB, an admin's forced edit is caught by the chain
+  const tamperLedger = () => step("ledger", async () => {
+    setLedgerTamper(await api("/ledger/tamper", { method: "POST", body: {} }));
+  });
+  const repairLedger = () => step("repairing", async () => {
+    const r = await api("/ledger/repair", { method: "POST", body: {} });
+    setLedgerTamper((t: any) => ({ ...t, repaired: r }));
+  });
 
   const runTamper = () => step("tampering", async () => {
     if (!intent) throw new Error("Sign the plan first.");
     setTamper(await api(`/intents/${intent.intent_id}/tamper-test`, { method: "POST", body: {} }));
   });
 
-  // presenter reset: Juvana's (cases, outcomes, trust seed for the approval limit) then Anish's
+  // presenter reset: Juvana's (cases, outcomes, trust seed for the approval limit), Navneet's (demo news,
+  // open cases, ledger tamper), then Anish's (intents, payments, submissions, calls)
   const reset = () => step("resetting", async () => {
-    setKase(null); clearAfterCase();
+    setKase(null); clearAfterCase(); setNews(null); setLedgerTamper(null);
     const j = await api("/demo/juvana/reset", { method: "POST", body: { replay_steps: 10 } });
+    await api("/demo/navneet/reset", { method: "POST", body: {} });
     await api("/demo/anish/reset", { method: "POST", body: {} });
     if (j?.trust) setTrust(j.trust); else await loadTrust();
   });
 
   return {
-    health, healthChecked, trust, kase, decision, rerunning, intent, payment, outcome, tamper, phase, error,
-    busy: phase !== null, openCase, emailArrives, rerun, sendToPhone, runTamper, reset, loadTrust, setTrust,
+    health, healthChecked, offline: healthChecked && !health && !MOCK, trust, kase, decision, rerunning, intent, payment, outcome, tamper, news, ledgerTamper, phase, error,
+    busy: phase !== null, openCase, emailArrives, newsArrives, rerun, sendToPhone, runTamper, tamperLedger, repairLedger,
+    reset, loadTrust, setTrust,
   };
 }
 

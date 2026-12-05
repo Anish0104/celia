@@ -1,10 +1,23 @@
 """Moneyverse API. Owner: Anish. Mounts every module's router."""
 import os
+import re
+from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+# DATA_DIR: where the running server writes its files (cases, trust state, ledger files, passkeys, Twin
+# runs, ...). Unset = ./data as before. On Railway point it at a volume. The modules read MV_STATE_DIR
+# and LEDGER_DEV_KEY_FILE, so map DATA_DIR onto those before anything is imported. Committed results
+# (backtest, attack eval, Twin batch, demo seed) are still read from the repo's data/.
+if os.getenv("DATA_DIR", "").strip():
+    _data = Path(os.environ["DATA_DIR"]).expanduser().resolve()
+    _data.mkdir(parents=True, exist_ok=True)
+    os.environ["DATA_DIR"] = str(_data)
+    os.environ.setdefault("MV_STATE_DIR", str(_data))
+    os.environ.setdefault("LEDGER_DEV_KEY_FILE", str(_data / "ledger_dev_key"))
 
-from shared.config import status
+from fastapi import FastAPI  # noqa: E402 - after the DATA_DIR setup above
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+
+from shared.config import status  # noqa: E402
 from server.reader.router import router as reader_router
 from server.reader.call_router import router as reader_call_router
 from server.decision.router import router as decision_router
@@ -22,11 +35,21 @@ from server.call.router import router as call_router
 
 app = FastAPI(title="Moneyverse", version="0.1.0")
 
-# FRONTEND_ORIGIN may be a comma-separated list (e.g. Vercel production + preview URLs).
-origins = {"http://localhost:3000"} | {
-    o.strip().rstrip("/") for o in os.getenv("FRONTEND_ORIGIN", "").split(",") if o.strip()
-}
-app.add_middleware(CORSMiddleware, allow_origins=sorted(origins), allow_credentials=True,
+
+
+def cors_origins() -> tuple[list[str], str | None]:
+    """CORS_ORIGINS: comma-separated origins (default http://localhost:3000); FRONTEND_ORIGIN is still read
+    too. An entry with "*" (e.g. https://*.vercel.app for preview deployments) becomes a regex."""
+    raw = os.getenv("CORS_ORIGINS", "").strip() or "http://localhost:3000"
+    items = {o.strip().rstrip("/") for o in f"{raw},{os.getenv('FRONTEND_ORIGIN', '')}".split(",") if o.strip()}
+    exact = sorted(o for o in items if "*" not in o)
+    wild = [re.escape(o).replace(r"\*", "[^/]*") for o in sorted(items) if "*" in o]
+    return exact, ("^(" + "|".join(wild) + ")$") if wild else None
+
+
+# GET /events/stream (SSE) is a plain GET, so these headers are all EventSource needs cross-origin.
+_exact, _regex = cors_origins()
+app.add_middleware(CORSMiddleware, allow_origins=_exact, allow_origin_regex=_regex, allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
 
 app.include_router(reader_router)

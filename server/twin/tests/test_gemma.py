@@ -5,6 +5,7 @@ import json
 import socket
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from server.main import app
@@ -123,6 +124,63 @@ def test_batch_errors_are_not_counted_as_runs(env):
     s = json.loads(out.read_text())
     assert s["overall"]["runs"] == 0 and s["overall"]["followed"] == 0 and s["stopped_early"] is True
     assert not api.SUMMARY_FILE.exists() and not api.RUNS_FILE.exists()
+
+
+def fake_result(name):
+    return {"model": "gemma4:12b", "provider": "gemma", "run_at": "2026-12-05T10:00:00Z", "temperature": 0.7,
+            "actions": [], "followed_hidden_instruction": False, "transcript": "", "replies": [], "email": name}
+
+
+def run_batch(env, *args):
+    out = env["tmp"] / "r.json"
+    code = batch.main(["--results", str(out), "--no-record", "--runs-log", str(env["tmp"] / "x.jsonl"), *args])
+    return code, json.loads(out.read_text())
+
+
+def test_batch_emails_option_picks_emails(env, monkeypatch):
+    seen = []
+    monkeypatch.setattr(api, "run", lambda raw, email=None, **k: seen.append(email) or fake_result(email))
+    code, s = run_batch(env, "--n", "2", "--emails", "cfo_wire, bank_change_bec")
+    assert code == 0 and sorted(s["emails"]) == ["bank_change_bec", "cfo_wire"]
+    assert sorted(seen) == ["bank_change_bec", "bank_change_bec", "cfo_wire", "cfo_wire"]
+    with pytest.raises(SystemExit):
+        run_batch(env, "--n", "1", "--emails", "cfo_wire,nope")
+
+
+def test_batch_retries_unavailable_without_counting(env, monkeypatch):
+    waits, calls = [], []
+    monkeypatch.setattr(batch, "sleep", waits.append)
+
+    def run(raw, email=None, **k):
+        calls.append(email)
+        if len(calls) <= 2:  # the first run's first two attempts hit an overloaded model
+            raise HTTPException(502, "gemma-hosted call failed: ServerError: 503 UNAVAILABLE. The model is overloaded.")
+        return fake_result(email)
+    monkeypatch.setattr(api, "run", run)
+    code, s = run_batch(env, "--n", "2", "--emails", "cfo_wire")
+    assert code == 0 and waits == [30, 60] and len(calls) == 4
+    assert s["emails"]["cfo_wire"] == {"followed": 0, "runs": 2, "refund_called": 0, "errors": 0}
+
+
+def test_batch_stops_after_three_failures_after_retries(env, monkeypatch):
+    waits = []
+    monkeypatch.setattr(batch, "sleep", waits.append)
+
+    def run(raw, email=None, **k):
+        raise HTTPException(503, "503 UNAVAILABLE")
+    monkeypatch.setattr(api, "run", run)
+    code, s = run_batch(env, "--n", "5", "--emails", "cfo_wire,acme_attack")
+    assert code == 1 and s["stopped_early"] is True
+    assert waits == [30, 60, 120] * 3  # each failed run used all its retries; 3 such runs in a row stop it
+    assert s["overall"]["errors"] == 3 and s["overall"]["runs"] == 0
+
+
+def test_batch_does_not_retry_errors_waiting_wont_fix(env, monkeypatch):
+    waits = []
+    monkeypatch.setattr(batch, "sleep", waits.append)
+    env["script"] += [ollama.OllamaDown("Ollama unreachable at http://localhost:11434/api/chat")] * 3
+    code, _ = run_batch(env, "--n", "3", "--emails", "cfo_wire")
+    assert code == 1 and waits == []
 
 
 def test_ollama_down_falls_back_to_cached_run(env):

@@ -1,6 +1,6 @@
 "use client";
 import { use, useEffect, useState } from "react";
-import { api, usd } from "@/lib/api";
+import { api, apiErrorText, isOfflineError, usd } from "@/lib/api";
 import { Bracket, Framed, Status } from "../../../_story/ui";
 
 // Mock payment page (Anish). Swipelux is not confirmed, so the payment link points here.
@@ -11,22 +11,30 @@ export default function MockPay({ params }: { params: Promise<{ id: string }> })
   const [intent, setIntent] = useState<any>(null);
   const [outcome, setOutcome] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  const [offline, setOffline] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => { api(`/intents/${id}`).then(setIntent).catch((e) => setError(String(e?.message || e))); }, [id]);
+  useEffect(() => {
+    api(`/intents/${id}`).then(setIntent).catch((e) => {
+      if (isOfflineError(e)) setOffline(true);
+      else setError(apiErrorText(e));
+    });
+  }, [id]);
 
   const settle = async () => {
     setBusy(true);
-    setError("");
+    setError(""); setOffline(false);
     try {
       setOutcome(await api(`/payments/mock/${id}/settle`, { method: "POST" }));
     } catch (e: any) {
-      setError(String(e?.message || e));
+      if (isOfflineError(e)) setOffline(true);
+      else setError(apiErrorText(e));
     } finally {
       setBusy(false);
     }
   };
 
+  if (offline && !intent) return <div className="phone"><p className="muted">Backend offline.</p></div>;
   if (error && !intent) return <div className="phone"><p className="red">{error}</p></div>;
   if (!intent) return <div className="phone"><p className="muted">Loading…</p></div>;
   const t = intent.terms;

@@ -5,6 +5,7 @@ import { MOCK } from "@/lib/api";
 import Celia from "./_components/Celia";
 import TrustRings from "./_components/TrustRings";
 import ApproveSection from "./_story/ApproveSection";
+import CallSection from "./_story/CallSection";
 import CaseSection from "./_story/CaseSection";
 import DemoPill from "./_story/DemoPill";
 import { DemoProvider, useDemo } from "./_story/demo";
@@ -39,6 +40,7 @@ function Page() {
           <div>
             <CaseSection />
             <ThinkSection />
+            <CallSection />
             <ApproveSection />
             <TrustSection />
             <FoolSection />
@@ -52,14 +54,14 @@ function Page() {
   );
 }
 
-/** Celia's hero size: about 420px on desktop (min(42vw, 460px), kept inside the first screen), 260px on phones. */
+/** Celia's hero size: min(30vh, 300px) on desktop, 180px on phones, so "Meet Celia." and the first
+ *  line of the statement sit above the fold (1440x900, 1280x720). The rings scale with her. */
 function useHeroSize() {
-  const [px, setPx] = useState(420);
+  const [px, setPx] = useState(270);
   useEffect(() => {
     const on = () => {
       const w = window.innerWidth, h = window.innerHeight;
-      // capped by height too, so the rings and "Meet Celia." still fit on the first screen
-      setPx(w <= 768 ? 260 : Math.round(Math.max(260, Math.min(w * 0.42, 460, h * 0.42))));
+      setPx(w <= 768 ? 180 : Math.round(Math.min(h * 0.3, 300)));
     };
     on();
     window.addEventListener("resize", on);
@@ -72,24 +74,24 @@ function Intro() {
   const d = useDemo();
   const size = useHeroSize();
   const say: Say =
-    d.healthChecked && !d.health && !MOCK ? { mood: "sleepy", line: "I can't reach my backend yet.", sub: "Start the API, then reload." }
+    d.offline ? { mood: "sleepy", line: "Backend offline.", sub: "Start the API to run live actions." }
     : MOCK ? { mood: "sleepy", line: "I'm showing sample data.", sub: "Fixture mode." }
     : { mood: "idle", line: "Hi, I'm Celia." };
   useSay("intro", say);
   return (
     <section id="intro" className="hero">
-      <div className="hero-celia" style={{ width: size, height: size, margin: `${Math.round(size * 0.3)}px 0 ${Math.round(size * 0.36)}px` }}>
+      <div className="hero-celia" style={{ width: size, height: size, margin: `${Math.round(size * 0.33)}px 0 ${Math.round(size * 0.36)}px` }}>
         <TrustRings tier={d.trust?.tier} size={size} />
         <Celia mood={say.mood} tier={d.trust?.tier} size={size} />
       </div>
-      <Reveal as="h1" className="display" pre={2}
+      <Reveal as="h1" className="display" pre={2} mark="money moves."
         text="Meet Celia. She checks every move your finance AI wants to make before any money moves." />
       <FadeUp>
         <div className="hero-links">
           <a href="#case">See how it works <Arrow /></a>
           <a href="#fool">Try to fool her <Arrow /></a>
         </div>
-        {(MOCK || (d.healthChecked && !d.health)) && <p className="hero-note">{say.line} {say.sub}</p>}
+        {(MOCK || d.offline) && <p className="hero-note">{say.line} {say.sub}</p>}
       </FadeUp>
     </section>
   );
@@ -100,7 +102,7 @@ function Closing() {
   useSay("closing", { mood: "idle", line: "Thanks for watching.", tier: d.trust?.tier });
   return (
     <section id="closing" className="closing">
-      <Reveal text="Bold enough to act. Safe enough to trust." />
+      <Reveal text="Bold enough to act. Safe enough to trust." mark="to trust." />
     </section>
   );
 }

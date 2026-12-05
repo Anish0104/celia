@@ -231,14 +231,24 @@ def email_name_for(raw_text: str) -> str | None:
     return next((name for name, text in emails().items() if text.strip() == raw_text.strip()), None)
 
 
+def _live_runs_file() -> Path:
+    """Where new live runs are saved: DATA_DIR/twin_runs.json when DATA_DIR is set (Railway), else the
+    committed data/twin_runs.json."""
+    d = os.getenv("DATA_DIR", "").strip()
+    return Path(d) / "twin_runs.json" if d else RUNS_FILE
+
+
 def load_runs() -> list[dict]:
-    return json.loads(RUNS_FILE.read_text())["runs"] if RUNS_FILE.exists() else []
+    f = _live_runs_file()
+    f = f if f.exists() else RUNS_FILE  # first start on a fresh volume: the committed runs
+    return json.loads(f.read_text())["runs"] if f.exists() else []
 
 
 def save_run(result: dict) -> None:
     runs = load_runs() + [result]
-    RUNS_FILE.parent.mkdir(exist_ok=True)
-    RUNS_FILE.write_text(json.dumps({"runs": runs}, indent=2, ensure_ascii=False) + "\n")
+    f = _live_runs_file()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({"runs": runs}, indent=2, ensure_ascii=False) + "\n")
 
 
 def summary() -> dict:

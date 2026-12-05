@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import Celia from "../_components/Celia";
 import TrustRings from "../_components/TrustRings";
 import type { Mood } from "@/lib/celia";
@@ -8,7 +8,7 @@ import type { Mood } from "@/lib/celia";
 // The story's stage: one Celia, sticky beside the sections. Each section says what she should look
 // like and say while it is on screen (always derived from real state); the stage shows the line of
 // the section in view. Arrow keys and the demo pill move between sections.
-export const SECTIONS = ["intro", "case", "think", "approve", "trust", "fool", "closing"] as const;
+export const SECTIONS = ["intro", "case", "think", "call", "approve", "trust", "fool", "closing"] as const;
 export type SectionId = (typeof SECTIONS)[number];
 export type Say = { mood: Mood; line: string; sub?: string; tier?: number | null };
 
@@ -89,8 +89,9 @@ export function useNarrow(query = "(max-width: 960px)") {
     const m = window.matchMedia(query);
     const on = () => setNarrow(m.matches);
     on();
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
+    // Safari before 14 only has the old addListener/removeListener
+    if (m.addEventListener) m.addEventListener("change", on); else m.addListener(on);
+    return () => { if (m.removeEventListener) m.removeEventListener("change", on); else m.removeListener(on); };
   }, [query]);
   return narrow;
 }
@@ -111,15 +112,13 @@ export function StageCelia({ fallbackTier }: { fallbackTier?: number | null }) {
           {!narrow && <TrustRings tier={tier} size={STAGE_PX} />}
           <Celia mood={say.mood} tier={tier} size={narrow ? 72 : STAGE_PX} />
         </div>
-        <AnimatePresence mode="wait">
-          {say.line && (
-            <motion.div key={say.line} className="bubble" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.25 }}>
-              {say.line}
-              {say.sub && <span className="sub">{say.sub}</span>}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {say.line && (
+          <motion.div key={say.line} className="bubble" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22 }}>
+            {say.line}
+            {say.sub && <span className="sub">{say.sub}</span>}
+          </motion.div>
+        )}
       </div>
     </aside>
   );

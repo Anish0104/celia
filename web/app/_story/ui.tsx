@@ -10,15 +10,15 @@ const DRAW = { duration: 0.6, ease: "easeOut" } as const;
 
 /** A story section: the bracket label, then the statement and one body paragraph on the left and
  *  the section's live card, framed by two vertical lines, on the right (stacked on phones). */
-export function Section({ id, label, title, more, lede, children }: {
-  id: SectionId; label: string; title: string; more?: string; lede?: ReactNode; children?: ReactNode;
+export function Section({ id, label, title, more, mark, lede, children }: {
+  id: SectionId; label: string; title: string; more?: string; mark?: string; lede?: ReactNode; children?: ReactNode;
 }) {
   return (
     <section id={id} className="section" aria-labelledby={`${id}-h`}>
       <Bracket>{label}</Bracket>
       <div className="act">
         <div className="act-text">
-          <Reveal id={`${id}-h`} text={title} more={more} />
+          <Reveal id={`${id}-h`} text={title} more={more} mark={mark} />
           {lede && <FadeUp><p className="lede">{lede}</p></FadeUp>}
         </div>
         {children && <Framed><div className="stack-lg">{children}</div></Framed>}
@@ -28,23 +28,34 @@ export function Section({ id, label, title, more, lede, children }: {
 }
 
 /** A big statement whose words go from unread grey to ink, in reading order, as it scrolls up the
- *  screen (fully ink once its top reaches 40% from the top). `pre` words start already ink. */
-export function Reveal({ text, more, as = "h2", className = "statement", id, pre = 0 }: {
-  text: string; more?: string; as?: ElementType; className?: string; id?: string; pre?: number;
+ *  screen (fully ink once its top reaches 40% from the top). `pre` words start already ink.
+ *  `mark` highlights 1-2 consecutive words with a soft marker background. */
+export function Reveal({ text, more, mark, as = "h2", className = "statement", id, pre = 0 }: {
+  text: string; more?: string; mark?: string; as?: ElementType; className?: string; id?: string; pre?: number;
 }) {
   const ref = useRef<HTMLElement>(null);
   const reduced = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.95", "start 0.4"] });
   const words = (more ? `${text} ${more}` : text).split(/\s+/);
   const n = Math.max(1, words.length - pre);
+  const markRange = (() => {
+    if (!mark) return null;
+    const m = mark.trim().split(/\s+/);
+    for (let i = 0; i <= words.length - m.length; i++) {
+      if (m.every((mw, j) => words[i + j].toLowerCase() === mw.toLowerCase())) return [i, i + m.length - 1] as const;
+    }
+    return null;
+  })();
   const El = as;
   return (
     <El ref={ref} id={id} className={`${className} reveal`}>
       {words.map((w, i) => {
         const k = i - pre;
+        const hl = markRange ? i >= markRange[0] && i <= markRange[1] : false;
+        const inner = k < 0 || reduced ? <span className="w">{w}</span> : <Word p={scrollYProgress} from={k / n} to={(k + 1) / n}>{w}</Word>;
         return (
           <span key={i}>
-            {k < 0 || reduced ? <span className="w">{w}</span> : <Word p={scrollYProgress} from={k / n} to={(k + 1) / n}>{w}</Word>}
+            {hl ? <span className="hl-mark">{inner}</span> : inner}
             {i < words.length - 1 ? " " : ""}
           </span>
         );
@@ -112,9 +123,9 @@ export function CountUp({ value, format = usd }: { value: number; format?: (n: n
 }
 
 /** A status row: allowed (green, check), needs you (outlined), blocked (red outline, cross). */
-export function Status({ tone, children, sub }: { tone: "ok" | "ask" | "bad"; children: ReactNode; sub?: ReactNode }) {
+export function Status({ tone, children, sub, className }: { tone: "ok" | "ask" | "bad"; children: ReactNode; sub?: ReactNode; className?: string }) {
   return (
-    <motion.div className={`status ${tone}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }}>
+    <motion.div className={`status ${tone}${className ? ` ${className}` : ""}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }}>
       {tone === "ok" && <Check />}
       {tone === "bad" && <Cross />}
       <div className="st-t">
