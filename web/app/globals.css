@@ -2,13 +2,16 @@
    All colours live here as CSS variables. Theme = <html data-theme="light|dark">, light by default. */
 :root, [data-theme="light"] {
   --bg: #F7FAFC;
-  --bg-band: #FBFCFD;
+  --grad-top: #EAF2F8;
+  --grad-mid: #F7FAFC;
+  --grad-bot: #FFF7D6;
+  --bg-band: rgba(251, 252, 253, 0.42);
   --ink: #16222C;
   --ink-soft: #4F6373;
   --ink-unread: #7A8D9C;
   --ring-unlit: #CBD5DF;
   --rule: #748796;
-  --card: rgba(255, 255, 255, 0.92);
+  --card: #FFFFFF;
   --card-solid: #FFFFFF;
   --card-line: rgba(22, 34, 44, 0.08);
   --hair: rgba(22, 34, 44, 0.09);
@@ -22,8 +25,8 @@
   --hl-line: rgba(212, 176, 48, 0.45);
   --hl-mark: rgba(255, 228, 122, 0.65);
 
-  --blob-a: rgba(61, 126, 170, 0.14);
-  --blob-b: rgba(255, 228, 122, 0.28);
+  --blob-a: rgba(61, 126, 170, 0.18);
+  --blob-b: rgba(255, 228, 122, 0.40);
   --grain-opacity: 0.028;
 
   --green: #1E7A34;
@@ -35,20 +38,23 @@
   --qr-bg: #FFFFFF;
   --cam-bg: #0E1A24;
   --scrim: rgba(14, 26, 36, 0.24);
-  --nav-scrolled: rgba(247, 250, 252, 0.88);
+  --nav-scrolled: rgba(234, 242, 248, 0.88);
   --nav-rule: rgba(116, 135, 150, 0.28);
   color-scheme: light;
 }
 
 [data-theme="dark"] {
   --bg: #0E1A24;
-  --bg-band: #12212E;
+  --grad-top: #0E1A24;
+  --grad-mid: #10202C;
+  --grad-bot: #122634;
+  --bg-band: rgba(18, 33, 46, 0.36);
   --ink: #F1F6FA;
   --ink-soft: #9FB3C4;
   --ink-unread: #566E82;
   --ring-unlit: #2E4254;
   --rule: #4A6378;
-  --card: rgba(21, 36, 50, 0.90);
+  --card: #152432;
   --card-solid: #152432;
   --card-line: rgba(241, 246, 250, 0.09);
   --hair: rgba(241, 246, 250, 0.11);
@@ -62,8 +68,8 @@
   --hl-line: rgba(255, 228, 122, 0.30);
   --hl-mark: rgba(255, 228, 122, 0.24);
 
-  --blob-a: rgba(106, 166, 209, 0.10);
-  --blob-b: rgba(255, 228, 122, 0.07);
+  --blob-a: rgba(61, 126, 170, 0.22);
+  --blob-b: rgba(255, 228, 122, 0.10);
   --grain-opacity: 0.022;
 
   --green: #3CD062;
@@ -82,7 +88,7 @@
 
 :root {
   --ease: cubic-bezier(.22,.61,.36,1); --max: 1200px; --nav-h: 76px;
-  --display: clamp(44px, 6.5vw, 88px); --statement: clamp(34px, 4.6vw, 64px);
+  --display: clamp(34px, 4.4vw, 60px); --statement: clamp(28px, 3.4vw, 46px);
   /* semantic aliases */
   --accent: var(--primary); --accent-ink: var(--primary-ink);
   --text: var(--ink); --text-title: var(--ink); --muted: var(--ink-soft); --faint: var(--ink-soft);
@@ -93,23 +99,26 @@
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; background: var(--bg); overflow-x: clip; }
 body {
-  margin: 0; min-height: 100vh; color: var(--ink); background: var(--bg); position: relative;
+  margin: 0; min-height: 100vh; color: var(--ink); background: transparent; position: relative;
   font-family: var(--font-sans), system-ui, sans-serif; font-size: 18px; line-height: 1.6;
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overflow-x: clip;
 }
 
 /* ---------- ambient shifting wash + subtle paper grain */
-.bg-wash { position: fixed; inset: 0; pointer-events: none; z-index: -2; overflow: hidden; }
-.bg-blob { position: absolute; border-radius: 50%; will-change: transform; }
+.bg-wash {
+  position: fixed; inset: 0; pointer-events: none; z-index: -2; overflow: hidden;
+  background: linear-gradient(180deg, var(--grad-top) 0%, var(--grad-mid) 50%, var(--grad-bot) 100%);
+}
+.bg-blob { position: absolute; border-radius: 50%; will-change: transform; filter: blur(44px); }
 .bg-blob-a {
-  width: min(72vw, 960px); height: min(72vw, 960px); top: -22%; left: -14%;
-  background: radial-gradient(circle, var(--blob-a) 0%, transparent 68%);
-  animation: washDriftA 28s ease-in-out infinite alternate;
+  width: min(76vw, 980px); height: min(76vw, 980px); top: -22%; left: -14%;
+  background: radial-gradient(circle, var(--blob-a) 0%, transparent 70%);
+  animation: washDriftA 40s ease-in-out infinite alternate;
 }
 .bg-blob-b {
-  width: min(76vw, 1020px); height: min(76vw, 1020px); bottom: -26%; right: -14%;
-  background: radial-gradient(circle, var(--blob-b) 0%, transparent 68%);
-  animation: washDriftB 34s ease-in-out infinite alternate;
+  width: min(80vw, 1040px); height: min(80vw, 1040px); bottom: -26%; right: -14%;
+  background: radial-gradient(circle, var(--blob-b) 0%, transparent 70%);
+  animation: washDriftB 40s ease-in-out infinite alternate;
 }
 .bg-grain {
   position: fixed; inset: 0; pointer-events: none; z-index: -1; opacity: var(--grain-opacity);
@@ -170,8 +179,8 @@ h1, h2, h3 { margin: 0; font-weight: 400; color: var(--ink); letter-spacing: -0.
 
 /* ---------- scroll-revealed statements: each word goes unread -> ink as it scrolls up the screen */
 .reveal .w { color: color-mix(in srgb, var(--ink) calc(var(--k, 1) * 100%), var(--ink-unread)); }
-.display { font-size: var(--display); font-weight: 300; letter-spacing: -0.02em; line-height: 1.05; }
-.statement { font-size: var(--statement); font-weight: 300; letter-spacing: -0.02em; line-height: 1.05; }
+.display { font-size: var(--display); font-weight: 300; letter-spacing: -0.02em; line-height: 1.1; }
+.statement { font-size: var(--statement); font-weight: 300; letter-spacing: -0.02em; line-height: 1.08; }
 
 /* ---------- frame lines: the bracket under a label, and the two verticals beside a live card */
 .bracket { display: flex; justify-content: center; margin: 0 0 56px; }
@@ -211,7 +220,7 @@ h1, h2, h3 { margin: 0; font-weight: 400; color: var(--ink); letter-spacing: -0.
   border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair);
 }
 .act { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: start; }
-.act-text .statement { font-size: clamp(34px, 3.6vw, 52px); }
+.act-text .statement { font-size: var(--statement); }
 .lede { font-size: 18px; line-height: 1.6; color: var(--ink-soft); margin: 28px 0 0; max-width: 460px; }
 .stack-lg { display: grid; gap: 24px; }
 .closing { text-align: center; padding: 120px 0 80px; }
