@@ -1,17 +1,35 @@
-"""ledger module. Owner: Navneet."""
-"""Ledger entry points. The mock appends to data/events.jsonl (no chain).
-Navneet replaces it with MongoDB + hash chain + signed checkpoints. Signatures are LOCKED."""
+"""ledger module. Owner: Navneet.
+
+Tamper-evident ledger: every event is hash-chained, and every CHECKPOINT_EVERY events the head hash
+is signed with an Ed25519 key that never enters the database. Storage is MongoDB Atlas when
+MONGODB_URI is set and reachable, else JSONL files with the same chain (fallback_used is logged).
+
+Signatures of log_event / insert_news are LOCKED (shared/events.py). log_event never raises:
+teammates call it on every state change.
+"""
 import json
+import os
+import threading
 import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
 from shared import fixtures
 from shared.config import mocked
-from server.common import todo
+from server.ledger import chain, keys
+from server.ledger.store import DuplicateSeq, JsonlStore, MongoStore, append_jsonl
 
-DATA = Path(__file__).resolve().parents[2] / "data"
+DATA = Path(__file__).resolve().parents[2] / "data"  # mock files (MOCK_LEDGER=1)
+CHECKPOINT_EVERY = 10
+ACTOR = "ledger"
+
+_store = None
+_store_lock = threading.Lock()
+_write_lock = threading.RLock()
+_pending_fallback: Optional[dict] = None
+_tamper_backup: dict[int, dict] = {}
 
 
 def _now() -> str:
@@ -24,29 +42,222 @@ def _append(name: str, obj: dict) -> None:
         f.write(json.dumps(obj) + "\n")
 
 
+# ---------- storage selection
+
+def store():
+    """MongoDB if configured and reachable, else JSONL. Chosen once per process."""
+    global _store, _pending_fallback
+    with _store_lock:
+        if _store is None:
+            uri = os.getenv("MONGODB_URI", "").strip()
+            if uri:
+                try:
+                    _store = MongoStore(uri)
+                except Exception as e:  # noqa: BLE001 - Atlas down, bad URI, no network
+                    _store = JsonlStore()
+                    _pending_fallback = {"component": "mongodb", "reason": f"{type(e).__name__}: {e}"[:300]}
+            else:
+                _store = JsonlStore()
+                _pending_fallback = {"component": "mongodb", "reason": "MONGODB_URI not set"}
+        return _store
+
+
+def reset_store(new=None) -> None:
+    """Tests and scripts: forget the chosen store (or force one)."""
+    global _store, _pending_fallback
+    with _store_lock:
+        _store, _pending_fallback = new, None
+    _tamper_backup.clear()
+
+
+def backend() -> str:
+    return store().name
+
+
+def _switch_to_jsonl(reason: str) -> None:
+    global _store, _pending_fallback
+    with _store_lock:
+        _store = JsonlStore()
+        _pending_fallback = {"component": "mongodb", "reason": reason[:300]}
+
+
+def _flush_fallback() -> None:
+    global _pending_fallback
+    info, _pending_fallback = _pending_fallback, None
+    if info:
+        _log("fallback_used", None, ACTOR, {**info, "fallback_used": True, "now_using": "jsonl"})
+
+
+# ---------- writing
+
+def _log(type: str, case_id: Optional[str], actor: str, payload: dict) -> dict:
+    payload = chain.clean(payload or {})
+    for _ in range(8):
+        s = store()
+        with _write_lock:
+            try:
+                last = s.last()
+                e = {"seq": (last["seq"] + 1) if last else 1,
+                     "event_id": f"evt_{uuid.uuid4().hex[:12]}",
+                     "ts": _now(), "type": str(type), "case_id": case_id, "actor": str(actor),
+                     "payload": payload, "prev_hash": last["hash"] if last else chain.GENESIS}
+                e["hash"] = chain.event_hash(e["prev_hash"], e)
+                s.append(e)
+                return e
+            except DuplicateSeq:
+                continue  # another writer took this seq: re-read the head and retry
+            except Exception as ex:  # noqa: BLE001
+                if s.name == "jsonl":
+                    raise
+                _switch_to_jsonl(f"{ex.__class__.__name__}: {ex}")
+    raise RuntimeError("could not append to the ledger after retries")
+
+
 def log_event(type: str, case_id: Optional[str], actor: str, payload: dict) -> dict:
     if mocked("ledger"):
         e = {"ts": _now(), "type": type, "case_id": case_id, "actor": actor, "payload": payload,
              "mock": True, "t": time.time()}
         _append("events.jsonl", e)
         return e
-    todo("Navneet", "MongoDB insert with seq + prev_hash + hash")
+    try:
+        store()
+        _flush_fallback()
+        e = _log(type, case_id, actor, payload)
+        if e["seq"] % CHECKPOINT_EVERY == 0 and type != "ledger_checkpoint":
+            checkpoint()
+        _flush_fallback()  # a Mongo failure during this write
+        return e
+    except Exception as ex:  # noqa: BLE001 - never break the caller
+        e = {"ts": _now(), "type": type, "case_id": case_id, "actor": actor, "payload": payload,
+             "fallback_used": f"ledger write failed: {ex.__class__.__name__}: {ex}"[:300]}
+        try:
+            append_jsonl("events_unchained.jsonl", chain.clean(e))
+        except Exception:  # noqa: BLE001
+            pass
+        return e
 
 
 def insert_news(doc: dict) -> None:
     if mocked("ledger"):
         _append("news.jsonl", doc)
         return None
-    todo("Navneet", "insert into news collection (change stream re-runs decide)")
+    try:
+        store().insert_news(chain.clean({**doc, "inserted_at": _now()}))
+    except Exception as ex:  # noqa: BLE001
+        _switch_to_jsonl(f"{ex.__class__.__name__}: {ex}")
+        store().insert_news(chain.clean({**doc, "inserted_at": _now()}))
+        _flush_fallback()
+    return None
 
 
-def get_ledger(case_id: Optional[str] = None) -> dict:
+# ---------- checkpoints
+
+def checkpoint() -> Optional[dict]:
+    """Sign {seq, head_hash} of the current head. Stored in `checkpoints` and data/checkpoints.jsonl."""
+    s = store()
+    head = s.last()
+    if head is None:
+        return None
+    cp = {"seq": head["seq"], "head_hash": head["hash"], "ts": _now(), **keys.sign(head["seq"], head["hash"])}
+    s.add_checkpoint(cp)
+    _log("ledger_checkpoint", None, ACTOR,
+         {"seq": cp["seq"], "head_hash": cp["head_hash"], "signature": cp["signature"],
+          "public_key": cp["public_key"]})
+    return cp
+
+
+# ---------- verifying
+
+def verify(case_id: Optional[str] = None) -> dict:
+    """Recompute the whole chain (it is global, so case_id does not narrow the check), then check every
+    signed checkpoint: signed by our key, and its head hash still matches the stored chain."""
+    s = store()
+    events = s.events()
+    out = chain.verify_chain(events)
+    by_seq = {e["seq"]: e for e in events}
+    prev_cp_seq, n_cp = 0, 0
+    for cp in s.checkpoints():
+        n_cp += 1
+        stored = by_seq.get(cp.get("seq"))
+        problem = None
+        if not keys.verify_signature(cp):
+            problem = "checkpoint_signature_invalid"
+        elif stored is None or stored.get("hash") != cp.get("head_hash"):
+            problem = "checkpoint_head_mismatch"
+        if problem:
+            bad = prev_cp_seq + 1  # the rewrite happened somewhere in (previous checkpoint, this one]
+            if out["ok"] or bad < out["first_bad_seq"]:
+                out = {"ok": False, "first_bad_seq": bad, "reason": problem}
+            break
+        prev_cp_seq = cp["seq"]
+    out["n_events"] = len(events)
+    out["checkpoints_checked"] = n_cp
+    return out
+
+
+def latest_checkpoint() -> Optional[dict]:
+    cps = store().checkpoints()
+    if not cps:
+        return None
+    cp = dict(cps[-1])
+    stored = store().get(cp["seq"])
+    cp["ok"] = keys.verify_signature(cp) and stored is not None and stored.get("hash") == cp["head_hash"]
+    return cp
+
+
+def get_ledger(case_id: Optional[str] = None, limit: Optional[int] = None) -> dict:
     if mocked("ledger"):
         return fixtures.load("ledger")
-    todo("Navneet", "read events + verify chain + latest checkpoint")
+    events = store().events()
+    v = verify()
+    shown = [e for e in events if case_id is None or e.get("case_id") == case_id]
+    if limit:
+        shown = shown[-int(limit):]
+    head = events[-1] if events else None
+    return {"events": shown, "verify": v, "checkpoint": latest_checkpoint(), "backend": backend(),
+            "head": {"seq": head["seq"], "hash": head["hash"]} if head else None}
+
+
+def events_after(seq: int) -> list[dict]:
+    """New events after `seq` (for the SSE stream)."""
+    return store().events_after(seq)
+
+
+# ---------- demo: tamper and repair
+
+def _set_path(obj: dict, path: str, value) -> None:
+    keys_ = path.split(".")
+    for k in keys_[:-1]:
+        if not isinstance(obj.get(k), dict):
+            obj[k] = {}
+        obj = obj[k]
+    obj[keys_[-1]] = value
 
 
 def tamper(seq: int, field: str, value) -> dict:
+    """DEMO ONLY: edit a stored event directly (bypassing log_event), then return the ledger + verify."""
     if mocked("ledger"):
         return fixtures.load("ledger_tampered")
-    todo("Navneet", "DEMO ONLY: edit stored event directly, return verify result")
+    if field.split(".")[0] in ("seq",):
+        raise ValueError("seq cannot be tampered (it is the storage key)")
+    s = store()
+    e = s.get(seq)
+    if e is None:
+        raise KeyError(f"no event with seq {seq}")
+    _tamper_backup.setdefault(seq, json.loads(json.dumps(e)))
+    e = json.loads(json.dumps(e))
+    _set_path(e, field, chain.clean(value))
+    s.replace(seq, e)
+    return {**get_ledger(), "tampered": {"seq": seq, "field": field, "value": value}}
+
+
+def repair() -> dict:
+    """DEMO ONLY: put back the events changed by tamper() so the next rehearsal starts green."""
+    if mocked("ledger"):
+        return fixtures.load("ledger")
+    s = store()
+    restored = sorted(_tamper_backup)
+    for seq in restored:
+        s.replace(seq, _tamper_backup[seq])
+    _tamper_backup.clear()
+    return {**get_ledger(), "restored": restored}
