@@ -1,6 +1,23 @@
 {
   "K": 10,
   "limit_cents": 1944136,
+  "pending_promotions": [
+    {
+      "step": 16,
+      "limit_cents": 2500000,
+      "proposed_ceiling_cents": 3250000
+    },
+    {
+      "step": 30,
+      "limit_cents": 3250000,
+      "proposed_ceiling_cents": 4000000
+    },
+    {
+      "step": 155,
+      "limit_cents": 4000000,
+      "proposed_ceiling_cents": 5000000
+    }
+  ],
   "target_cents": 2000000,
   "label": "replay on held-out data"
 }

@@ -65,17 +65,19 @@ def approve_promotion() -> dict:
     return engine.to_trust(state)
 
 
-def seed(replay_steps: int) -> dict:
-    """Set live trust to the backtest replay's state after `replay_steps` outcomes (demo setup)."""
+def seed(replay_steps: int, stop_at_pending_promotion: bool = False) -> dict:
+    """Set live trust to the backtest replay's state after `replay_steps` outcomes (demo setup).
+    With stop_at_pending_promotion, stop at the next promotion request and leave it pending."""
     if mocked("trust"):
         return fixtures.load("trust")
     from server.backtest import api as backtest
-    state = backtest.state_after(replay_steps)
+    state = backtest.state_after(replay_steps, stop_at_pending_promotion)
     with _lock:
         save_state(state)
-    log("trust_changed", None, ACTOR, {"event": "seeded_from_replay", "replay_steps": replay_steps,
-                                       "limit_after_cents": engine.limit_cents(state),
-                                       "label": "replay on held-out data"})
+    log("trust_changed", None, ACTOR, {"event": "seeded_from_replay", **state["seeded_from"],
+                                       "limit_after_cents": engine.limit_cents(state)})
+    if state.get("pending_promotion"):
+        log("promotion_requested", None, ACTOR, {**state["pending_promotion"], "seeded_from_replay": True})
     return engine.to_trust(state)
 
 

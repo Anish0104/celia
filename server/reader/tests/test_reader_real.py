@@ -169,3 +169,14 @@ def test_gemini_form_is_cleaned_and_cannot_override_rules(monkeypatch):
     assert form["suspicious_spans"] == []                       # invented quotes are dropped
     assert "amount_cents" not in form                           # only the four form fields survive
     assert any(f["component"] == "reader.sandbox" for f in fallbacks)
+
+
+def test_no_live_gemini_under_pytest(monkeypatch):
+    """Even with a key and READER_LLM on, pytest never reaches Gemini: regex runs and the fallback is logged."""
+    from server.reader import extract as X
+    monkeypatch.setenv("READER_LLM", "1")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.delenv("READER_LIVE_IN_TESTS", raising=False)
+    form, fallbacks = X.extract("Re INV-4471: can we have more time?")
+    assert "_extractor" not in form
+    assert any(f["used"] == "regex" and "pytest" in f["reason"] for f in fallbacks)

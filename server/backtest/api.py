@@ -58,6 +58,7 @@ def compute() -> dict:
 
     state = engine.fresh()
     steps, states = [], [snap(state)]
+    pending = {}  # outcomes replayed -> state with the promotion still pending (before the replay approves it)
     for i in idx:
         row = test.iloc[i]
         t = row["InvoiceDate"].strftime("%Y-%m-%d")
@@ -67,6 +68,7 @@ def compute() -> dict:
         promo = None
         if any(e["type"] == "promotion_requested" for e in events):
             promo = dict(state["pending_promotion"])
+            pending[str(len(steps) + 1)] = snap(state)
             state, _ = engine.approve_promotion(state, t)  # approved inside the replay
             event = "promotion"
         states.append(snap(state))
@@ -98,13 +100,18 @@ def compute() -> dict:
                   "Promotions are requested by the trust engine and approved automatically inside the replay; "
                   "live promotions wait for POST /trust/promotion/approve."],
         "_states": states,
+        "_pending": pending,
     }
 
 
 def _write(result: dict) -> None:
     CACHE.write_text(json.dumps(result, separators=(",", ":")) + "\n")
     k = pick_demo_k(result)
+    promos = [{"step": int(j), "limit_cents": engine.limit_cents(st),
+               "proposed_ceiling_cents": st["pending_promotion"]["proposed_ceiling_cents"]}
+              for j, st in sorted(result["_pending"].items(), key=lambda kv: int(kv[0]))]
     SEED_FILE.write_text(json.dumps({"K": k, "limit_cents": engine.limit_cents(result["_states"][k]),
+                                     "pending_promotions": promos,
                                      "target_cents": DEMO_TARGET_CENTS, "label": LABEL}, indent=2) + "\n")
 
 
@@ -131,14 +138,33 @@ def run(refresh: bool = False) -> dict:
     return {k: v for k, v in load(refresh).items() if not k.startswith("_")}
 
 
-def state_after(k: int) -> dict:
-    """Trust state after the replay's first k outcomes (for POST /trust/seed)."""
+def state_after(k: int, stop_at_pending_promotion: bool = False) -> dict:
+    """Trust state after the replay's first k outcomes (for POST /trust/seed).
+
+    stop_at_pending_promotion: keep replaying from k to the next promotion request and stop there,
+    with the promotion still pending, so POST /trust/promotion/approve does the real approval.
+    """
     result = load()
     states = result["_states"]
     if not 0 <= k < len(states):
         raise ValueError(f"replay_steps must be between 0 and {len(states) - 1}")
+    steps = result["steps"]
+    if stop_at_pending_promotion:
+        pend = result.get("_pending") or {}
+        later = sorted(int(j) for j in pend if int(j) >= k)
+        if not later:
+            raise ValueError(f"no promotion is requested in the replay at or after step {k}")
+        j = later[0]
+        s = json.loads(json.dumps(pend[str(j)]))
+        s["history"] = [{"t": st["t"], "limit_cents": st["limit_cents"], "event": st["event"]}
+                        for st in steps[:j - 1]]
+        s["history"].append({"t": steps[j - 1]["t"], "limit_cents": engine.limit_cents(s),
+                             "event": "promotion_requested"})
+        s["seeded_from"] = {"replay_steps": j, "requested_steps": k, "stopped_at_pending_promotion": True,
+                            "label": LABEL}
+        return s
     s = json.loads(json.dumps(states[k]))
     s["history"] = [{"t": st["t"], "limit_cents": st["limit_cents"], "event": st["event"]}
-                    for st in result["steps"][:k]]
+                    for st in steps[:k]]
     s["seeded_from"] = {"replay_steps": k, "label": LABEL}
     return s
