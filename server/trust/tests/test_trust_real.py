@@ -120,3 +120,15 @@ def test_seed_stop_without_later_promotion_is_422():
     if not (DATA / "backtest.json").exists():
         pytest.skip("no replay available")
     assert client.post("/trust/seed", json={"replay_steps": 199, "stop_at_pending_promotion": True}).status_code == 422
+
+
+def test_seed_at_promotion_tier():
+    from server.backtest.model import DATA
+    if not (DATA / "backtest.json").exists():
+        pytest.skip("no replay available")
+    t = client.post("/trust/seed", json={"replay_steps": 0, "stop_at_pending_promotion": True,
+                                         "promotion_tier": 2}).json()
+    assert t["tier"] == 1 and t["pending_promotion"]["to_tier"] == 2
+    assert t["pending_promotion"]["proposed_ceiling_cents"] == 4_000_000
+    assert client.post("/trust/seed", json={"replay_steps": 0, "stop_at_pending_promotion": True,
+                                            "promotion_tier": 3}).status_code in (200, 422)

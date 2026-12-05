@@ -129,7 +129,11 @@ def test_demo_reset_with_seed():
     from server.backtest.model import DATA
     if not (DATA / "backtest.json").exists():
         pytest.skip("no replay available")
-    t = client.post("/demo/juvana/reset", json={"replay_steps": 10}).json()["trust"]
+    import json
+    k = json.loads((DATA / "demo_seed.json").read_text())["K"]
+    t = client.post("/demo/juvana/reset", json={"replay_steps": k}).json()["trust"]
     assert abs(t["limit_cents"] - 2_000_000) <= 100_000
-    t = client.post("/demo/juvana/reset", json={"replay_steps": 17, "stop_at_pending_promotion": True}).json()["trust"]
+    t = client.post("/demo/juvana/reset", json={"replay_steps": 0, "stop_at_pending_promotion": True,
+                                                "promotion_tier": 2}).json()["trust"]
+    assert t["pending_promotion"]["to_tier"] == 2
     assert t["pending_promotion"]["proposed_ceiling_cents"] == 4_000_000

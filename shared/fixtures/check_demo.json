@@ -1,0 +1,11 @@
+{
+  "amount_cents": 3200000,
+  "date": "2026-12-20",
+  "payee": "Your Company Inc",
+  "payer": "Acme Corp",
+  "memo": "Invoice INV-4471",
+  "check_number": "0187",
+  "confidence": 0.97,
+  "flags": ["postdated"],
+  "model": "mock"
+}
