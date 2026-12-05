@@ -100,3 +100,8 @@ def test_guards_endpoint_on_jsonl(ledger):
     from server.main import app
     r = TestClient(app).post("/ledger/guards/check").json()
     assert r["backend"] == "jsonl" and r["all_refused"] is False
+
+
+def test_atlas_code_8000_reads_as_role_refusal():
+    e = OperationFailure("user is not allowed to do action [update] on [moneyverse.events]", code=8000)
+    assert G.describe(e)["why"] == "not authorized (role)"

@@ -72,11 +72,17 @@ def setup(db) -> dict:
 def describe(e: Exception) -> dict:
     """A MongoDB refusal, in words for the UI."""
     code = getattr(e, "code", None)
-    why = ("not authorized (role)" if code == 13 else "failed validation (schema)" if code == 121
-           else f"code {code}" if code is not None else type(e).__name__)
     details = getattr(e, "details", None) or {}
+    msg = str(details.get("errmsg") or e)
+    # Atlas answers role refusals with code 8000 ("user is not allowed to do action ..."), mongod with 13
+    if code == 13 or (code == 8000 and "not allowed to do action" in msg):
+        why = "not authorized (role)"
+    elif code == 121:
+        why = "failed validation (schema)"
+    else:
+        why = f"code {code}" if code is not None else type(e).__name__
     return {"result": "refused", "by": "mongodb", "why": why, "code": code,
-            "error": str(details.get("errmsg") or e)[:200]}
+            "error": msg[:200]}
 
 
 def _refused(fn) -> dict:
