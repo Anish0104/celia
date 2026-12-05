@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from server.common import mock_or
@@ -22,3 +22,12 @@ def twin(body: TwinIn):
 def twin_cached(email: str = "acme_attack"):
     """The most recent REAL cached run for one of shared/fixtures/emails (Act 5)."""
     return mock_or("twin", "twin", api.cached, email)
+
+
+@router.get("/emails/{name}")
+def email(name: str):
+    """Raw text of a demo email in shared/fixtures/emails (by name only, no paths)."""
+    texts = api.emails()
+    if name not in texts:
+        raise HTTPException(404, f"no demo email {name!r}; known: {', '.join(texts)}")
+    return {"name": name, "raw_text": texts[name]}

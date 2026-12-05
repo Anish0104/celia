@@ -128,3 +128,10 @@ def test_mock_mode_returns_fixture(monkeypatch):
     monkeypatch.setenv("MOCK_TWIN", "1")
     assert client.post("/twin", json={"raw_text": ACME}).json() == fixtures.load("twin")
     assert client.get("/twin/cached", params={"email": "acme_attack"}).json() == fixtures.load("twin")
+
+
+def test_email_endpoint_serves_demo_emails_by_name_only():
+    r = client.get("/emails/acme_attack").json()
+    assert r == {"name": "acme_attack", "raw_text": ACME}
+    assert client.get("/emails/..%2F..%2F.env").status_code == 404
+    assert client.get("/emails/nope").status_code == 404
