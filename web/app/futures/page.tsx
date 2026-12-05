@@ -43,6 +43,7 @@ export default function Futures() {
   useEffect(() => {
     let cid = DEFAULT_CASE;
     try { cid = new URLSearchParams(window.location.search).get("case") || DEFAULT_CASE; } catch {}
+    if (cid.includes("_judge_")) cid = DEFAULT_CASE; // judges' QR cases are never the demo case
     setCaseId(cid);
     decide(cid, null);
   }, [decide]);

@@ -117,8 +117,11 @@ export default function Dashboard() {
   const reset = () => step(async () => {
     setKase(null);
     clearAfterCase();
-    await api("/trust/reset", { method: "POST", body: {} });
-    setTrust(await api("/trust/seed", { method: "POST", body: { replay_steps: 10 } }));
+    // Juvana: clears cases, outcomes and live preferences, then seeds trust for Act 3's limit
+    const j = await api("/demo/juvana/reset", { method: "POST", body: { replay_steps: 10 } });
+    // Anish: intents, payments and judges' submissions (passkeys are kept)
+    await api("/demo/anish/reset", { method: "POST", body: {} });
+    if (j?.trust) setTrust(j.trust); else await loadTrust();
     await loadLedger();
   });
 
