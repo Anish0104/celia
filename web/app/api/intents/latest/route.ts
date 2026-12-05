@@ -1,4 +1,5 @@
-const BACKEND = process.env.BACKEND_URL || "http://localhost:8000";
+// server-side: the backend URL (Railway when deployed), not exposed to the browser
+const BACKEND = (process.env.BACKEND_URL || "http://localhost:8000").replace(/\/+$/, "");
 
 export async function GET() {
   try {

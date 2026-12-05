@@ -1,6 +1,8 @@
 // All API calls go through here. With NEXT_PUBLIC_MOCK=1 they read web/public/fixtures/*.json.
 export const MOCK = process.env.NEXT_PUBLIC_MOCK !== "0";
-const BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+// NEXT_PUBLIC_API_URL: the backend's full https URL when deployed (Vercel -> Railway). Unset: "/api", which
+// next.config.mjs rewrites to BACKEND_URL (default http://localhost:8000), so local runs need no CORS.
+const BASE = (process.env.NEXT_PUBLIC_API_URL || "/api").replace(/\/+$/, "");
 
 const FIXTURE: Record<string, string> = {
   "GET /cases": "case", "POST /cases": "case", "POST /context/enrich": "case", "POST /decide": "decision", "GET /trust": "trust", "POST /trust/promotion/approve": "trust",

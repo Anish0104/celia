@@ -12,10 +12,11 @@ const nextConfig = {
       { source: "/approve/latest", destination: "/approve", permanent: false },
     ];
   },
-  // the browser reaches the backend through this origin: /api/x -> http://localhost:8000/x
+  // the browser reaches the backend through this origin: /api/x -> BACKEND_URL/x (default http://localhost:8000)
   // (streamed through, so Server-Sent Events from /api/events/stream arrive as they are sent)
   async rewrites() {
-    return [{ source: "/api/:path*", destination: "http://localhost:8000/:path*" }];
+    const backend = (process.env.BACKEND_URL || "http://localhost:8000").replace(/\/+$/, "");
+    return [{ source: "/api/:path*", destination: `${backend}/:path*` }];
   },
 };
 export default nextConfig;

@@ -317,4 +317,6 @@ LEDGER_SIGNING_KEY=          # Navneet: Ed25519 private key, kept OUT of MongoDB
 WEBAUTHN_RP_ID=              # Anish: the frontend host, for example moneyverse.vercel.app
 WEBAUTHN_ORIGIN=             # Anish: https://moneyverse.vercel.app
 FRONTEND_ORIGIN=             # for CORS
+CORS_ORIGINS=                # comma-separated allowed origins (default http://localhost:3000); * allowed in a host, e.g. https://*.vercel.app
+DATA_DIR=                    # where the running server writes files (default ./data; /data in the Docker image). See docs/DEPLOY.md
 ```
