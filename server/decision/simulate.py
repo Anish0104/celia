@@ -41,17 +41,23 @@ def draws(case: dict, model, features: dict, as_of: date, n: int) -> Draws:
     days_late_now = max(int(inv.get("days_late") or 0),
                         (as_of - date.fromisoformat(inv["due_date"])).days if inv.get("due_date") else 0)
     age = A.TERMS_DAYS + max(days_late_now, 0)
-    total = model.sample_total(features, age, n, rng)
-    remaining = np.maximum(total - age, 0.5)
     asked = (case.get("request") or {}).get("type") in A.STRETCH_REQUESTS
+    if asked and A.RENEW_ON_REQUEST:
+        # The customer told us they cannot pay now: the data has no such customers, so the payment
+        # clock restarts at the request (a fresh cycle for a customer of this profile).
+        remaining = np.maximum(model.sample_total(features, 0.0, n, rng), 0.5)
+    else:
+        total = model.sample_total(features, age, n, rng)
+        remaining = np.maximum(total - age, 0.5)
     stretch = (np.exp(np.log(A.WAIT_STRETCH_MEDIAN) + A.WAIT_STRETCH_SIGMA * rng.standard_normal(n))
                if asked else np.ones(n))
-    total2 = model.sample_total(features, age, n, rng)
+    total2 = model.sample_total(features, 0.0 if (asked and A.RENEW_ON_REQUEST) else age, n, rng)
     return Draws(n=n, remaining=remaining, stretch=stretch,
                  u_default=rng.random(n), t_default=rng.random(n) * A.HORIZON_DAYS,
                  u_accept=rng.random(n), t_fast=1 + rng.random(n) * (A.DISCOUNT_WINDOW_DAYS - 1),
                  u_break=rng.random((n, 24)), e_delay=rng.standard_exponential((n, 24)),
-                 e_coll=rng.standard_exponential(n), remaining2=np.maximum(total2 - age, 0.5))
+                 e_coll=rng.standard_exponential(n),
+                 remaining2=np.maximum(total2 - (0.0 if (asked and A.RENEW_ON_REQUEST) else age), 0.5))
 
 
 @dataclass
