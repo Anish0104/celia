@@ -64,7 +64,8 @@ def test_ledger_chain_fixture_is_valid():
     assert client.post("/ledger/tamper", json={}).json()["verify"]["first_bad_seq"] == 3
 
 
-def test_twin_outcomes_backtest_attack():
+def test_twin_outcomes_backtest_attack(monkeypatch):
+    monkeypatch.setenv("MOCK_TWIN", "1")  # fixture flow; the real Twin never calls Gemini under pytest
     C.TwinResult.model_validate(client.post("/twin", json={"raw_text": "x"}).json())
     o = client.post("/outcomes", json={}).json()
     C.Outcome.model_validate(o["outcome"])
