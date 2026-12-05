@@ -1,6 +1,6 @@
 "use client";
 // /welcome: the entrance. Step 0, hold to wake Celia (Face ID style). Step 1, meet her. Leaving step 1 by either
-// button sets localStorage celia_onboarded=1; the inbox sends first-time visitors here until then.
+// button sets localStorage celia_onboarded=1. The inbox sends you here each time the app is opened (once per visit).
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import Celia from "../_ui/Celia";
 import TrustRings from "../_ui/TrustRings";
@@ -32,6 +32,8 @@ function Words({ text, start, step }: { text: string; start: number; step: numbe
 
 export default function Welcome() {
   const [step, setStep] = useState<0 | 1>(0);
+  // seen this visit: going back to the inbox won't bounce here again until the app is opened anew
+  useEffect(() => { try { sessionStorage.setItem("celia_welcomed", "1"); } catch { /* private mode */ } }, []);
   return step === 0 ? <Wake onContinue={() => setStep(1)} /> : <Meet />;
 }
 
