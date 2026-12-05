@@ -18,6 +18,7 @@ from __future__ import annotations
 import os
 import re
 import secrets
+import threading
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import HTTPException
@@ -177,7 +178,11 @@ def token_request(now: datetime | None = None) -> dict:
     }
 
 
-def _client():
+_CLIENT = None
+_CLIENT_LOCK = threading.Lock()
+
+
+def _make_client():
     """A v1beta Gemini client (ephemeral tokens only exist on v1beta). Replaced by a fake in tests."""
     key = os.getenv("GEMINI_API_KEY", "").strip()
     if not key:
@@ -186,11 +191,22 @@ def _client():
     return genai.Client(api_key=key, http_options={"api_version": "v1beta"})
 
 
+def _client():
+    """One long-lived client, made on first use and never closed. A throwaway Client is closed by its
+    __del__ as soon as it is garbage-collected, which killed auth_tokens.create mid-request."""
+    global _CLIENT
+    with _CLIENT_LOCK:
+        if _CLIENT is None:
+            _CLIENT = _make_client()
+        return _CLIENT
+
+
 def mint_token(call_id: str) -> dict:
     _open(call_id)
     req = token_request()
+    client = _client()
     try:
-        tok = _client().auth_tokens.create(config=req)
+        tok = client.auth_tokens.create(config=req)
     except HTTPException:
         raise
     except Exception as e:  # noqa: BLE001

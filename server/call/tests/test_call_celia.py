@@ -19,7 +19,7 @@ ACME_SCRIPT = [
     "We mailed a check for the full $48,000 on Monday",
     "Okay, we'll send the rest, $16,000, by the 15th",
 ]
-REAL_CLIENT = api._client
+REAL_MAKE_CLIENT = api._make_client
 EXACT_TOOLS = ["get_case", "verify_caller", "get_decision", "get_reconciliation", "check_payee",
                "record_promise", "propose_plan", "escalate"]
 
@@ -46,7 +46,8 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(api.events, "log_event", rec)
     monkeypatch.setattr(reader, "log", rec)
     fake = FakeTokens()
-    monkeypatch.setattr(api, "_client", lambda: SimpleNamespace(auth_tokens=fake))
+    monkeypatch.setattr(api, "_make_client", lambda: SimpleNamespace(auth_tokens=fake))
+    monkeypatch.setattr(api, "_CLIENT", None)
     api.reset()
     signing.INTENTS.clear()
     yield SimpleNamespace(events=events, tokens=fake)
@@ -123,9 +124,33 @@ def test_token_config_is_locked(client, env):
 
 
 def test_token_without_key_is_503(client, monkeypatch):
-    monkeypatch.setattr(api, "_client", REAL_CLIENT)  # GEMINI_API_KEY is unset in these tests
+    monkeypatch.setattr(api, "_make_client", REAL_MAKE_CLIENT)  # GEMINI_API_KEY is unset in these tests
     cid = start(client)
     assert client.post("/call/token", json={"call_id": cid}).status_code == 503
+
+
+def test_one_client_reused_across_tokens(client, env, monkeypatch):
+    made = []
+
+    def make():
+        c = SimpleNamespace(auth_tokens=env.tokens)
+        made.append(c)
+        return c
+    monkeypatch.setattr(api, "_make_client", make)
+    for _ in range(2):
+        cid = start(client)
+        assert client.post("/call/token", json={"call_id": cid}).status_code == 200
+    assert len(made) == 1 and api._CLIENT is made[0]
+    assert len(env.tokens.calls) == 2
+
+
+def test_real_client_is_v1beta_and_kept(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-real")
+    monkeypatch.setattr(api, "_make_client", REAL_MAKE_CLIENT)
+    monkeypatch.setattr(api, "_CLIENT", None)
+    a, b = api._client(), api._client()
+    assert a is b
+    assert a._api_client._http_options.api_version == "v1beta"
 
 
 # ---------- tools: the exact list, nothing that moves money
