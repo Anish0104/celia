@@ -2,12 +2,12 @@
 import { useRef, useState } from "react";
 import { usd } from "@/lib/api";
 
-// Limit over the replay, drawn up to the playhead. One series (no legend box: the title names it);
-// event markers carry shape + label, never color alone.
+// Limit over the replay, drawn up to the playhead: one 1.5px ink line (no legend box: the title
+// names it), one red dot at the big miss. Event markers carry shape + label, never colour alone.
 export const EVENT_STYLE: Record<string, { color: string; shape: string; label: string }> = {
   promotion: { color: "var(--green)", shape: "▲", label: "promotion" },
   big_miss: { color: "var(--red)", shape: "●", label: "big miss (limit halved)" },
-  halving_recovered: { color: "var(--muted)", shape: "●", label: "halving recovered" },
+  halving_recovered: { color: "var(--ink-soft)", shape: "○", label: "halving recovered" },
 };
 
 const W = 440, H = 240, L = 58, R = 8, T = 12, B = 26;
@@ -38,35 +38,30 @@ export default function LimitChart({ steps, upTo }: { steps: any[]; upTo: number
         aria-label="Trust limit over the replay" onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth={1} />
+            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--hair)" strokeWidth={1} />
             <text x={L - 8} y={y(t) + 4} textAnchor="end" fontSize={12} fill="var(--muted)">{usd(t)}</text>
           </g>
         ))}
         <text x={L} y={H - 10} fontSize={13} fill="var(--muted)">{steps[0]?.t}</text>
         <text x={W - R} y={H - 10} fontSize={13} fill="var(--muted)" textAnchor="end">{steps[n - 1]?.t}</text>
-        <defs>
-          <linearGradient id="limit-grad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#F7B2FB" /><stop offset="55%" stopColor="#786EF1" /><stop offset="100%" stopColor="#5588FB" />
-          </linearGradient>
-        </defs>
-        <path d={path} fill="none" stroke="url(#limit-grad)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={path} fill="none" stroke="var(--ink)" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
         {shown.map((s, i) => {
           const st = EVENT_STYLE[s.event];
           if (!st) return null;
-          if (s.event === "big_miss") return <circle key={i} cx={x(i)} cy={y(s.limit_cents)} r={5} fill="var(--red)" stroke="var(--card)" strokeWidth={2} />;
+          if (s.event === "big_miss") return <circle key={i} cx={x(i)} cy={y(s.limit_cents)} r={4.5} fill="var(--red)" stroke="var(--card)" strokeWidth={2} />;
           return (
             <text key={i} x={x(i)} y={y(s.limit_cents) + 5} textAnchor="middle" fontSize={13} fill={st.color}
               stroke="var(--card)" strokeWidth={2} paintOrder="stroke">{st.shape}</text>
           );
         })}
-        {upTo >= 0 && <circle cx={x(upTo)} cy={y(steps[upTo].limit_cents)} r={5} fill="#786EF1" stroke="var(--card)" strokeWidth={2} />}
+        {upTo >= 0 && <circle cx={x(upTo)} cy={y(steps[upTo].limit_cents)} r={4} fill="var(--card)" stroke="var(--ink)" strokeWidth={1.5} />}
         {h && (
-          <line x1={x(hover!)} x2={x(hover!)} y1={T} y2={H - B} stroke="var(--muted)" strokeDasharray="3 3" />
+          <line x1={x(hover!)} x2={x(hover!)} y1={T} y2={H - B} stroke="var(--rule)" strokeWidth={1} />
         )}
       </svg>
       {h && (
-        <div className="card" style={{ position: "absolute", top: 8, boxShadow: "var(--shadow)", left: `${Math.min(70, (x(hover!) / W) * 100)}%`,
-          padding: "8px 12px", fontSize: 14, pointerEvents: "none", minWidth: 210 }}>
+        <div className="card" style={{ position: "absolute", top: 8, left: `${Math.min(70, (x(hover!) / W) * 100)}%`,
+          padding: "8px 12px", fontSize: 14, pointerEvents: "none", minWidth: 210, border: "1px solid var(--rule)", borderRadius: 10 }}>
           <b>{h.t}</b> · step {hover! + 1}<br />
           Limit {usd(h.limit_cents)} · tier {h.tier}<br />
           Forecast p(on time) {h.p_on_time} · {h.paid_on_time ? "paid on time" : "paid late"}<br />

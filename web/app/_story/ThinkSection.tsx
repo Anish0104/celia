@@ -1,32 +1,32 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useTheme } from "@/lib/theme";
 import { Pill } from "../_components/labels";
 import { useDemo } from "./demo";
 import IdeaBars from "./IdeaBars";
-import River, { BLOCKED, SERIES } from "./River";
+import River, { seriesStyle, Swatch, type SeriesStyle } from "./River";
 import { useSay, type Say } from "./stage";
-import { Section, Status, Tag } from "./ui";
+import { Section, Status } from "./ui";
 
 const DEBOUNCE_MS = 300;
 
 // 2 · Celia thinks it through: POST /decide's futures, plans, the risk slider, and abstaining.
 export default function ThinkSection() {
   const d = useDemo();
-  const [theme] = useTheme();
   const dec = d.decision;
   const [pDefault, setPDefault] = useState<number | null>(null);
-  const slots = useRef<string[]>([]); // idea_id order: colour slots fixed on first sight
+  const slots = useRef<string[]>([]); // idea_id order: line styles fixed on first sight
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => { if (!dec) { setPDefault(null); slots.current = []; } }, [dec]);
 
-  const palette = SERIES[theme];
-  const colorOf = useCallback((id: string) => {
+  const slotOf = useCallback((id: string) => {
     let k = slots.current.indexOf(id);
     if (k < 0) { slots.current.push(id); k = slots.current.length - 1; }
-    return palette[k % palette.length];
-  }, [palette]);
+    return k;
+  }, []);
+  // the winner is the one accent line; the others are grey, told apart by dash and label
+  const styleOf = useCallback((i: any): SeriesStyle =>
+    seriesStyle(slotOf(i.idea_id), !dec?.abstain && i.idea_id === dec?.winner_id, i.policy?.allowed === false), [slotOf, dec]);
 
   const onSlide = (v: number) => {
     setPDefault(v);
@@ -35,7 +35,7 @@ export default function ThinkSection() {
   };
 
   const ideas: any[] = dec?.ideas ?? [];
-  ideas.forEach((i) => colorOf(i.idea_id));
+  ideas.forEach((i) => slotOf(i.idea_id));
   const winner = ideas.find((i) => i.idea_id === dec?.winner_id);
   const labelOf = (id: string) => ideas.find((i) => i.idea_id === id)?.label ?? id;
   const kq = dec?.key_question;
@@ -51,56 +51,54 @@ export default function ThinkSection() {
   useSay("think", say);
 
   return (
-    <Section id="think" icon="psychology" eyebrow="2 · Thinking" title="Celia thinks it through."
-      lede={<>She plays out each plan in many possible futures and picks the one she&apos;d regret least. Ideas that break a
-        rule are greyed out. When she can&apos;t tell, she asks <Tag>one question</Tag> instead of guessing.</>}>
+    <Section id="think" label="Thinking" title="Celia thinks it through."
+      lede={<>She plays out each plan in many possible futures and picks the one she&apos;d regret least. Ideas that break a rule are greyed out. When she can&apos;t
+        tell, she asks one question instead of guessing.</>}>
       {!dec && (
-        <div className="card alt">
+        <>
           <p style={{ margin: 0 }} className="muted">Nothing to think about yet.</p>
-          <div className="row" style={{ marginTop: 16 }}>
+          <div className="row">
             <button onClick={d.emailArrives} disabled={d.busy}>{d.phase === "deciding" ? "Thinking…" : "The email arrives"}</button>
           </div>
-        </div>
+        </>
       )}
 
       {dec && (
         <>
-          <div className="card">
+          <div>
             <div className="row" style={{ justifyContent: "space-between" }}>
-              <div>
-                <div className="label">The River of Futures</div>
-                <div style={{ fontSize: 18, fontWeight: 600, letterSpacing: "-0.02em", marginTop: 4, color: "var(--text-title)" }}>{futures} per plan</div>
-              </div>
+              <div className="label">The River of Futures</div>
               <div className="row" style={{ gap: 6 }}>
-                {ranOnArchil && <Pill tone="accent">run on Archil</Pill>}
+                {ranOnArchil && <Pill>run on Archil</Pill>}
                 {dec.model_version === "fixture" && <Pill>fixture</Pill>}
                 <Pill>simulated</Pill>
               </div>
             </div>
-            <p className="muted" style={{ fontSize: 14, margin: "8px 0 4px" }}>
+            <div style={{ fontSize: 22, fontWeight: 300, letterSpacing: "-0.01em", marginTop: 6 }}>{futures} per plan</div>
+            <p className="muted" style={{ fontSize: 15, margin: "6px 0 10px" }}>
               Money recovered over time · each thin line is one possible future · the band holds the middle 80%
             </p>
-            <div className="row" style={{ gap: "4px 14px", fontSize: 13, margin: "4px 0 2px" }}>
+            <div className="legend">
               {ideas.map((i) => {
                 const blocked = i.policy?.allowed === false;
                 return (
-                  <span key={i.idea_id} style={{ color: blocked ? "var(--muted)" : "var(--text)" }}>
-                    <span aria-hidden style={{ color: blocked ? BLOCKED[theme] : colorOf(i.idea_id) }}>●</span> {i.label}{blocked ? " (blocked)" : ""}
+                  <span key={i.idea_id} style={{ color: blocked ? "var(--ink-soft)" : "var(--ink)" }}>
+                    <Swatch s={styleOf(i)} />{i.label}{blocked ? " (blocked)" : ""}
                   </span>
                 );
               })}
             </div>
             {dec.futures_preview
-              ? <River decision={dec} colorOf={colorOf} blocked={BLOCKED[theme]} />
+              ? <River decision={dec} styleOf={styleOf} />
               : <p className="muted">This decision has no futures to draw.</p>}
           </div>
 
-          <IdeaBars decision={dec} colorOf={colorOf} blocked={BLOCKED[theme]} />
+          <IdeaBars decision={dec} styleOf={styleOf} />
 
-          <div className="card">
+          <div className="card alt">
             <div className="row" style={{ justifyContent: "space-between" }}>
               <label className="label" htmlFor="risk">What if the customer is riskier? Chance they default</label>
-              <div style={{ fontSize: 22, fontWeight: 600, fontVariantNumeric: "tabular-nums", color: "var(--text-title)" }}>
+              <div style={{ fontSize: 22, fontWeight: 300, fontVariantNumeric: "tabular-nums" }}>
                 {shownP != null ? `${Math.round(shownP * 100)}%` : "Celia's estimate"}
               </div>
             </div>
@@ -114,10 +112,10 @@ export default function ThinkSection() {
             : winner && <Status tone="ok" sub={dec.explanation}>Least regret: {winner.label}</Status>}
 
           {dec.abstain && kq?.text && (
-            <div className="card alt" style={{ border: "1px solid var(--amber)" }}>
+            <div className="card alt">
               <div className="label">The one question that decides it</div>
-              <div style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.02em", margin: "8px 0", color: "var(--text-title)" }}>{kq.text}</div>
-              <div style={{ fontSize: 14 }}>If yes: <b>{labelOf(kq.if_yes)}</b> · If no: <b>{labelOf(kq.if_no)}</b></div>
+              <div style={{ fontSize: 22, fontWeight: 300, letterSpacing: "-0.01em", lineHeight: 1.3, margin: "8px 0" }}>{kq.text}</div>
+              <div style={{ fontSize: 15 }}>If yes: <b style={{ fontWeight: 500 }}>{labelOf(kq.if_yes)}</b> · If no: <b style={{ fontWeight: 500 }}>{labelOf(kq.if_no)}</b></div>
             </div>
           )}
         </>

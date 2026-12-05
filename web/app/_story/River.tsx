@@ -3,15 +3,26 @@ import { useEffect, useMemo, useState } from "react";
 import { usd } from "@/lib/api";
 
 // River of Futures: each idea's simulated paths (decision.futures_preview, [day, cumulative cents])
-// as thin lines, a p10–p90 ribbon and a median line, revealed left to right. Colors follow the idea.
-// Series colours, validated for each theme's surface (assigned in fixed order, following the idea).
-export const SERIES = {
-  light: ["#257de0", "#f47230", "#00b894", "#f2a600"],
-  dark: ["#338ced", "#e76624", "#00a888", "#d28e05"],
-};
-export const BLOCKED = { light: "#b0b0b6", dark: "#5c5c62" };
+// as thin lines, a p10–p90 ribbon and a median line, revealed left to right. The least-regret
+// winner is the one accent line; other plans are grey and keep their own dash (fixed on first
+// sight, so a plan's dash never changes); blocked plans are faint grey. Labels are in the legend.
+export type SeriesStyle = { color: string; dash?: string; width: number };
+const DASHES = [undefined, "2 4", "8 4", "1 3"];
+export function seriesStyle(slot: number, winner: boolean, blocked: boolean): SeriesStyle {
+  if (winner) return { color: "var(--accent)", width: 2.5 };
+  if (blocked) return { color: "var(--ink-unread)", dash: "6 5", width: 2 };
+  return { color: "var(--ink-soft)", dash: DASHES[slot % DASHES.length], width: 2 };
+}
+/** A short line sample for legends. */
+export function Swatch({ s }: { s: SeriesStyle }) {
+  return (
+    <svg className="sw" width="22" height="8" aria-hidden>
+      <line x1="1" x2="21" y1="4" y2="4" stroke={s.color} strokeWidth={s.width} strokeDasharray={s.dash} strokeLinecap="round" />
+    </svg>
+  );
+}
 
-const W = 460, H = 280, M = { l: 44, r: 10, t: 10, b: 28 };
+const W = 460, H = 280, M = { l: 44, r: 24, t: 10, b: 28 };
 const PW = W - M.l - M.r, PH = H - M.t - M.b;
 const SAMPLES = 80;
 const REVEAL_MS = 2600;
@@ -29,7 +40,7 @@ const quantile = (xs: number[], q: number) => {
 };
 const kUsd = (c: number) => (c === 0 ? "$0" : `$${Math.round(c / 100000)}k`);
 
-export default function River({ decision, colorOf, blocked }: { decision: any; colorOf: (id: string) => string; blocked: string }) {
+export default function River({ decision, styleOf }: { decision: any; styleOf: (idea: any) => SeriesStyle }) {
   const preview: Record<string, Path[]> = decision?.futures_preview ?? {};
   const ideas: any[] = (decision?.ideas ?? []).filter((i: any) => preview[i.idea_id]?.length);
   const [t, setT] = useState(0);
@@ -69,7 +80,6 @@ export default function River({ decision, colorOf, blocked }: { decision: any; c
     if (k === 0) return `M${x(d)},${y(c)}`;
     return `${s} H${x(d)} V${y(c)}`;
   }, "") + ` H${x(xMax)}`;
-  const color = (i: any) => (i.policy?.allowed === false ? blocked : colorOf(i.idea_id));
 
 
   const yTicks = Array.from({ length: 5 }, (_, k) => (yMax * k) / 4);
@@ -91,7 +101,7 @@ export default function River({ decision, colorOf, blocked }: { decision: any; c
         </defs>
         {yTicks.map((v) => (
           <g key={v}>
-            <line x1={M.l} x2={M.l + PW} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeWidth={1} />
+            <line x1={M.l} x2={M.l + PW} y1={y(v)} y2={y(v)} stroke="var(--hair)" strokeWidth={1} />
             <text x={M.l - 10} y={y(v) + 5} textAnchor="end" fontSize={12} fill="var(--muted)">{kUsd(v)}</text>
           </g>
         ))}
@@ -100,16 +110,16 @@ export default function River({ decision, colorOf, blocked }: { decision: any; c
         ))}
         <g clipPath="url(#reveal)">
           {ideas.map((i) => {
-            const b = bands[i.idea_id], c = color(i);
+            const b = bands[i.idea_id], st = styleOf(i), c = st.color;
             const area = `M${b.map((p) => `${x(p.d)},${y(p.hi)}`).join(" L")} L${[...b].reverse().map((p) => `${x(p.d)},${y(p.lo)}`).join(" L")} Z`;
             return (
               <g key={i.idea_id}>
-                <path d={area} fill={c} opacity={0.09} />
+                <path d={area} fill={c} opacity={0.07} />
                 {preview[i.idea_id].map((p, k) => (
-                  <path key={k} d={stepPath(p)} fill="none" stroke={c} strokeWidth={1} opacity={0.14} />
+                  <path key={k} d={stepPath(p)} fill="none" stroke={c} strokeWidth={1} opacity={0.12} />
                 ))}
-                <path d={`M${b.map((p) => `${x(p.d)},${y(p.mid)}`).join(" L")}`} fill="none" stroke={c} strokeWidth={2.5}
-                  strokeDasharray={i.policy?.allowed === false ? "6 5" : undefined} />
+                <path d={`M${b.map((p) => `${x(p.d)},${y(p.mid)}`).join(" L")}`} fill="none" stroke={c} strokeWidth={st.width}
+                  strokeDasharray={st.dash} strokeLinecap="round" />
               </g>
             );
           })}
@@ -120,12 +130,12 @@ export default function River({ decision, colorOf, blocked }: { decision: any; c
         )}
       </svg>
       {hoverDay != null && (
-        <div className="card" style={{ position: "absolute", top: 8, boxShadow: "var(--shadow)", left: `${(x(hoverDay) / W) * 100}%`, transform: "translateX(12px)",
-          padding: "8px 12px", fontSize: 14, pointerEvents: "none", whiteSpace: "nowrap" }}>
+        <div className="card" style={{ position: "absolute", top: 8, left: `${(x(hoverDay) / W) * 100}%`, transform: "translateX(12px)",
+          padding: "8px 12px", fontSize: 14, pointerEvents: "none", whiteSpace: "nowrap", border: "1px solid var(--rule)", borderRadius: 10 }}>
           <b>day {Math.round(hoverDay)}</b> · median recovered
           {ideas.map((i) => {
             const b = bands[i.idea_id][Math.round((hoverDay / xMax) * SAMPLES)];
-            return <div key={i.idea_id}><span style={{ color: color(i) }}>●</span> {i.label}: {usd(b.mid)}</div>;
+            return <div key={i.idea_id}><Swatch s={styleOf(i)} />{i.label}: {usd(b.mid)}</div>;
           })}
         </div>
       )}

@@ -5,7 +5,7 @@ import { MOCK, usd } from "@/lib/api";
 import { Fingerprint, Pill } from "../_components/labels";
 import { overLimit, useDemo } from "./demo";
 import { useSay, type Say } from "./stage";
-import { CountUp, Section, Status, Tag } from "./ui";
+import { CountUp, Section, Status } from "./ui";
 
 // 3 · You approve the exact terms: over Celia's limit -> the phone -> signed -> payment link ->
 // installment received (sandbox). Then the tamper test: change the terms after signing.
@@ -32,10 +32,10 @@ export default function ApproveSection() {
   useSay("approve", say);
 
   return (
-    <Section id="approve" icon="fingerprint" eyebrow="3 · Approval" title="You approve the exact terms."
-      lede={<>Above her limit, Celia stops and asks. You sign the exact plan on your phone with Face ID. Change one <Tag>cent</Tag> afterwards
+    <Section id="approve" label="Approval" title="You approve the exact terms."
+      lede={<>Above her limit, Celia stops and asks. You sign the exact plan on your phone with Face ID. Change one cent afterwards
         and the signature breaks.</>}>
-      {!dec && <div className="card alt"><p className="muted" style={{ margin: 0 }}>Celia hasn&apos;t decided anything yet.</p></div>}
+      {!dec && <p className="muted" style={{ margin: 0 }}>Celia hasn&apos;t decided anything yet.</p>}
 
       {dec && !intent && (
         <div className="card">
@@ -45,11 +45,12 @@ export default function ApproveSection() {
             </Status>
           ) : (
             <>
-              <div className="grid2">
-                <div><div className="label">This plan asks for</div><div className="huge" style={{ marginTop: 8 }}>{req != null ? <CountUp value={req} /> : "?"}</div></div>
-                <div><div className="label">Celia&apos;s limit</div><div className="huge muted" style={{ marginTop: 8 }}>{limit != null ? <CountUp value={limit} /> : "?"}</div></div>
+              <div className="label">This plan asks for</div>
+              <div className="huge" style={{ margin: "12px 0 16px" }}>{req != null ? <CountUp value={req} /> : "?"}</div>
+              <div className="kvrows">
+                <div className="kvrow"><span>Celia&apos;s limit</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{limit != null ? <CountUp value={limit} /> : "?"}</span></div>
               </div>
-              <div style={{ marginTop: 24 }}>
+              <div style={{ marginTop: 16 }}>
                 {needs
                   ? <Status tone="ask" sub={winner?.label}>Over her limit · needs your signature</Status>
                   : <Status tone="ok" sub={winner?.label}>Within her limit</Status>}
@@ -68,7 +69,7 @@ export default function ApproveSection() {
             <div className="label">The exact terms</div>
             <Fingerprint hash={intent.hash} ok={!broken && intent.status !== "invalid"} />
           </div>
-          <div className="huge" style={{ margin: "8px 0 4px" }}>{t.installments} × {usd(t.amount_each_cents)}</div>
+          <div className="huge" style={{ margin: "12px 0 8px" }}>{t.installments} × {usd(t.amount_each_cents)}</div>
           <div className="muted">every {t.interval_days} days from {t.start_date} · total {usd(intent.total_cents)} · paid to the account on file</div>
 
           <div className="stack" style={{ marginTop: 24 }}>
@@ -82,8 +83,8 @@ export default function ApproveSection() {
                 </div>
               </div>
             )}
-            {signed && <Status tone="ok" sub={intent.signed_at}>Signed by {intent.signed_by ?? "you"}</Status>}
-            {intent.status === "invalid" && <Status tone="bad">Signature invalid · nothing moves</Status>}
+            {signed && <Status tone="ok" sub={intent.signed_at}>Approved · signed by {intent.signed_by ?? "you"}</Status>}
+            {intent.status === "invalid" && <Status tone="bad">Refused · the signature is invalid, nothing moves</Status>}
             {signed && payment && (
               <p style={{ margin: 0 }}>
                 <a href={payment.payment_url}>Payment link created →</a> <Pill>{payment.provider ?? "mock"} · sandbox</Pill>
@@ -95,7 +96,7 @@ export default function ApproveSection() {
           </div>
 
           {signed && (
-            <div style={{ marginTop: 22, paddingTop: 18, borderTop: "1px dashed var(--line)" }}>
+            <div style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid var(--hair)" }}>
               <div className="label">What if someone changes the terms after you sign?</div>
               <div className="row" style={{ marginTop: 12 }}>
                 <button className="danger" onClick={d.runTamper} disabled={d.busy}>{d.phase === "tampering" ? "Changing…" : "Tamper with the amount"}</button>
@@ -103,7 +104,7 @@ export default function ApproveSection() {
               {tamper && (
                 <div className="stack" style={{ marginTop: 16 }}>
                   {typeof tamper.old_value === "number" && typeof tamper.new_value === "number" && (
-                    <p style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>
+                    <p style={{ margin: 0, fontSize: 18, fontWeight: 500 }}>
                       {tamper.field?.replace(/_/g, " ")}: {usd(tamper.old_value)} → <span className="red">{usd(tamper.new_value)}</span>
                     </p>
                   )}
@@ -111,7 +112,7 @@ export default function ApproveSection() {
                     <Fingerprint hash={tamper.hash_before} /> before · <Fingerprint hash={tamper.hash_after} ok={false} /> after
                   </p>
                   {tamper.valid === false
-                    ? <Status tone="bad">Signature invalid · nothing moves</Status>
+                    ? <Status tone="bad">Refused · signature invalid, nothing moves</Status>
                     : <Status tone="ask">Unexpected: the signature still verified.</Status>}
                 </div>
               )}

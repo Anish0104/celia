@@ -5,7 +5,7 @@ import { Pill } from "../_components/labels";
 import { useDemo } from "./demo";
 import LimitChart, { EVENT_STYLE } from "./LimitChart";
 import { useSay, type Say } from "./stage";
-import { Section, Status, Tag, useNear } from "./ui";
+import { Section, Status, useNear } from "./ui";
 
 // 4 · Trust is earned. A fast-forward replay of GET /backtest. Play seeds the LIVE trust state at
 // the next promotion request (POST /trust/seed), the replay pauses there and Celia asks; "Yes" is a
@@ -122,18 +122,17 @@ export default function TrustSection() {
   useSay("trust", say);
 
   return (
-    <Section id="trust" icon="trending_up" eyebrow="4 · Trust" title="Trust is earned."
-      lede={<>Her limit grows only when her forecasts come true, and one miss <Tag>halves</Tag> it. Here is a fast replay on
-        invoices she never trained on.</>}>
+    <Section id="trust" label="Trust" title="Trust is earned." more="One miss halves her limit."
+      lede={<>Her limit grows only when her forecasts come true. Here is a fast replay on invoices she never trained on.</>}>
       <div ref={ref} className="stack-lg">
         {error && <p className="red">{error}</p>}
-        {!bt && !error && <div className="card alt"><p className="muted" style={{ margin: 0 }}>Loading the replay…</p></div>}
+        {!bt && !error && <p className="muted" style={{ margin: 0 }}>Loading the replay…</p>}
         {bt && (
           <>
             <div className="card">
               <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
                 <div>
-                  <div className="row" style={{ gap: 8 }}><div className="label">Her limit</div><Pill tone="amber">{bt.label ?? "replay on held-out data"}</Pill></div>
+                  <div className="row" style={{ gap: 8 }}><div className="label">Her limit</div><Pill>{bt.label ?? "replay on held-out data"}</Pill></div>
                   <div className="huge" style={{ marginTop: 8 }}>{cur ? usd(cur.limit_cents) : "—"}</div>
                   <div className="muted" style={{ fontSize: 15 }}>{cur ? `${cur.t} · step ${i + 1} of ${n}` : `${n} steps`}</div>
                 </div>
@@ -142,7 +141,7 @@ export default function TrustSection() {
                 </button>
               </div>
               <div style={{ marginTop: 12 }}><LimitChart steps={steps} upTo={i} /></div>
-              <div className="row muted" style={{ fontSize: 13 }}>
+              <div className="row muted" style={{ fontSize: 14 }}>
                 {Object.entries(EVENT_STYLE).map(([k, s]) => <span key={k}><span style={{ color: s.color }}>{s.shape}</span> {s.label}</span>)}
               </div>
             </div>
@@ -150,15 +149,19 @@ export default function TrustSection() {
             {seedNote && <p className="muted" style={{ fontSize: 15, margin: 0 }}>{seedNote}</p>}
 
             {ask != null && promo && (
-              <div className="card alt" style={{ border: "1px solid var(--amber)" }}>
-                <div className="label">Celia asks</div>
-                <div style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.02em", margin: "6px 0 4px", color: "var(--text-title)" }}>May I handle up to {usd(promo.proposed)}?</div>
-                <p className="muted" style={{ margin: 0, fontSize: 16 }}>
-                  Tier {promo.from} → {promo.to} · {live ? "a live request, seeded from the replay" : "from the recorded replay"}
-                </p>
-                <div className="row" style={{ marginTop: 16 }}>
-                  <button className="secondary" onClick={() => respond(false)}>Not yet</button>
-                  <button className="go" onClick={() => respond(true)}>Allow</button>
+              <div className="card alt">
+                <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+                  <div>
+                    <div className="label">Celia asks</div>
+                    <div style={{ fontSize: 22, fontWeight: 400, letterSpacing: "-0.01em", margin: "4px 0 2px" }}>May I handle up to {usd(promo.proposed)}?</div>
+                    <p className="muted" style={{ margin: 0, fontSize: 15 }}>
+                      Tier {promo.from} → {promo.to} · {live ? "a live request, seeded from the replay" : "from the recorded replay"}
+                    </p>
+                  </div>
+                  <div className="row" style={{ gap: 8 }}>
+                    <button className="secondary" onClick={() => respond(false)}>Not yet</button>
+                    <button onClick={() => respond(true)}>Allow</button>
+                  </div>
                 </div>
               </div>
             )}
@@ -172,7 +175,7 @@ export default function TrustSection() {
 
             {improvement != null && (
               <div className="card alt">
-                <div style={{ fontSize: 18, fontWeight: 600, letterSpacing: "-0.01em", color: "var(--text-title)" }}>
+                <div style={{ fontSize: 18, fontWeight: 500 }}>
                   {improvement > 0 ? `Her forecasts are ${improvement}% more accurate than the baseline.` : `Her forecasts are not yet better than the baseline.`}
                 </div>
                 <p className="muted" style={{ margin: "6px 0 0", fontSize: 14 }}>
