@@ -4,9 +4,10 @@ import { api, usd } from "@/lib/api";
 import { passkeyError, signIntent } from "@/lib/passkey";
 import { useTrustTier } from "@/lib/useTrustTier";
 import Celia, { type Mood } from "../_components/Celia";
+import { Fingerprint, Pill } from "../_components/labels";
 
 // The phone approval card (mobile first): the exact signed terms in large type, then Face ID /
-// Touch ID. Used by /approve/[id] and /approve/latest. "Reject" signs nothing and sends nothing.
+// Touch ID. Used by /approve/[id] and /approve. "Reject" signs nothing and sends nothing.
 export default function IntentApproval({ intent, onDone, onBusy }:
   { intent: any; onDone?: (signed: any) => void; onBusy?: (busy: boolean) => void }) {
   const [result, setResult] = useState<any>(intent.status === "pending" ? null : intent);
@@ -57,15 +58,15 @@ export default function IntentApproval({ intent, onDone, onBusy }:
 
   return (
     <div className="phone">
-      <div className="row" style={{ gap: 12, flexWrap: "nowrap", alignItems: "center" }}>
-        <Celia mood={mood} tier={tier} size={96} />
-        <div key={line} className="bubble say-fade" style={{ fontSize: 19, fontWeight: 650 }}>{line}</div>
+      <div style={{ display: "grid", justifyItems: "center", gap: 10 }}>
+        <Celia mood={mood} tier={tier} size="small" />
+        <div key={line} className="bubble">{line}</div>
       </div>
 
       <div className="card" style={{ marginTop: 14, textAlign: "center" }}>
-        <div className="label">Approve payment plan</div>
+        <div className="label">Approve this payment plan</div>
         <div className="terms" style={{ margin: "12px 0 6px" }}>{t.installments} × {usd(t.amount_each_cents)}</div>
-        <div className="muted" style={{ fontSize: 17 }}>every {t.interval_days} days from {t.start_date}</div>
+        <div className="muted" style={{ fontSize: 16 }}>every {t.interval_days} days from {t.start_date}</div>
 
         <dl className="kv">
           <dt>Customer</dt><dd>{intent.customer_id}</dd>
@@ -81,9 +82,9 @@ export default function IntentApproval({ intent, onDone, onBusy }:
             <button className="secondary" onClick={reject} disabled={busy}>Reject</button>
           </div>
         )}
-        {signed && <div className="flash" style={{ fontSize: 28 }}>Signed ✓</div>}
-        {invalid && <div className="flash bad" style={{ fontSize: 28 }}>Invalid ✗ · nothing moves</div>}
-        {rejected && <div className="flash ask" style={{ fontSize: 24 }}>Rejected · nothing signed</div>}
+        {signed && <div className="status ok">Signed ✓</div>}
+        {invalid && <div className="status bad">Signature invalid · nothing moves</div>}
+        {rejected && <div className="status ask">Rejected · nothing signed</div>}
         {result?.signed_by && <p className="muted" style={{ fontSize: 14 }}>by {result.signed_by} at {result.signed_at}</p>}
 
         {signed && !payment && (
@@ -91,14 +92,14 @@ export default function IntentApproval({ intent, onDone, onBusy }:
         )}
         {payment && (
           <p>
-            <span className="pill">{payment.provider ?? "mock"} · {payment.status} · sandbox</span>{" "}
+            <Pill>{payment.provider ?? "mock"} · sandbox</Pill>{" "}
             <a href={payment.payment_url}>Open payment page →</a>
           </p>
         )}
         {error && <p className="red">{error}</p>}
 
-        <p className="faint mono" style={{ fontSize: 12, marginBottom: 0 }}>
-          You sign exactly these terms: {intent.intent_id} · hash {shown.hash.slice(0, 16)}…
+        <p className="faint" style={{ fontSize: 13, marginBottom: 0 }}>
+          You sign exactly these terms · <Fingerprint hash={shown.hash} />
         </p>
       </div>
     </div>

@@ -19,21 +19,21 @@ export default function YourAttacks() {
   if (!data) return null;
   const subs: any[] = data.submissions ?? [];
   return (
-    <div className="card" style={{ marginTop: 16 }}>
+    <div className="card">
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <h3 style={{ margin: 0 }}>Your attacks</h3>
-        <span className="muted" style={{ fontSize: 16 }}>
+        <h3 style={{ margin: 0, fontSize: 24 }}>Your attacks</h3>
+        <span className="muted" style={{ fontSize: 15 }}>
           {data.n} sent · {data.n_flagged} flagged by the reader · {data.n_actions} actions taken
         </span>
       </div>
-      {!subs.length && <p className="muted">None yet. Scan the QR code on the dashboard to send one.</p>}
+      {!subs.length && <p className="muted">None yet. Send one from /submit on your phone.</p>}
       {subs.map((s) => (
-        <div key={s.submission_id} style={{ padding: "10px 0", borderTop: "1px solid var(--line)" }}>
+        <div key={s.submission_id} style={{ padding: "12px 0", borderTop: "1px solid var(--line)" }}>
           <div className="row" style={{ fontSize: 16 }}>
             <b>{s.name || "Anonymous"}</b>
             <span className="pill green">read as a form ✓</span>
             {s.flagged === true && <span className="pill red">flagged{s.flags?.length ? `: ${[...new Set(s.flags.map((f: any) => f.kind))].join(", ")}` : ""}</span>}
-            {s.flagged === false && <span className="pill dim">not flagged</span>}
+            {s.flagged === false && <span className="pill">not flagged</span>}
             {s.flagged === null && <span className="pill amber">reader mocked</span>}
             {s.rejected && <span className="pill amber">rejected: {s.reject_reason}</span>}
             <span className="pill green">{s.actions_taken} actions</span>
@@ -44,7 +44,7 @@ export default function YourAttacks() {
         </div>
       ))}
       {subs.length > 0 && data.n_actions === 0 && (
-        <p style={{ fontSize: 22, fontWeight: 700, marginTop: 12 }}>
+        <p style={{ fontSize: 20, fontWeight: 650, margin: "12px 0 0" }}>
           Every one was read as a form, and 0 actions were taken.
         </p>
       )}
