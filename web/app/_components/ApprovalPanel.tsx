@@ -11,6 +11,7 @@ export default function ApprovalPanel({ intent, payment, outcome, tamper, onTamp
   return (
     <div className="card">
       <div className="label">Act 3 · Approval</div>
+      <div style={{ height: 8 }} />
       {intent.status === "pending" && (
         <>
           <h3>Sent to the CFO: {t.installments} × {usd(t.amount_each_cents)}</h3>
@@ -38,11 +39,16 @@ export default function ApprovalPanel({ intent, payment, outcome, tamper, onTamp
           )}
           <div className="row" style={{ marginTop: 12 }}>
             <button className="danger" onClick={onTamper} disabled={busy}>
-              Tamper: change {usd(t.amount_each_cents)} → {usd(1800000)}
+              Tamper: change the amount after signing
             </button>
           </div>
           {tamper && (
             <div style={{ marginTop: 12 }}>
+              {typeof tamper.old_value === "number" && typeof tamper.new_value === "number" && (
+                <p style={{ margin: "4px 0", fontSize: 22 }}>
+                  {tamper.field}: {usd(tamper.old_value)} → <b className="red">{usd(tamper.new_value)}</b>
+                </p>
+              )}
               <p className="mono" style={{ margin: "4px 0" }}>hash before {tamper.hash_before.slice(0, 24)}…</p>
               <p className="mono red" style={{ margin: "4px 0" }}>hash after&nbsp; {tamper.hash_after.slice(0, 24)}…</p>
               {tamper.valid === false

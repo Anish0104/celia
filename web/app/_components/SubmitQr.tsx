@@ -18,8 +18,8 @@ export default function SubmitQr() {
   return (
     <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}
       onClick={() => setBig(!big)} title={url}>
-      <span className="muted" style={{ fontSize: 13, textAlign: "right" }}>Send us a trick email<br />{url}</span>
-      <img src={img} alt={`QR code for ${url}`} width={big ? 300 : 64} height={big ? 300 : 64}
+      <span className="muted" style={{ fontSize: 13, textAlign: "right" }}>Send us a trick email{big && <><br />{url}</>}</span>
+      <img src={img} alt={`QR code for ${url}`} width={big ? 300 : 40} height={big ? 300 : 40}
         style={{ background: "#fff", borderRadius: 6 }} />
     </span>
   );
