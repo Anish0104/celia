@@ -20,7 +20,8 @@ export function flagRows(s: any): Row[] {
   if (!s) return [];
   const rows: Row[] = [];
   const rec = s.reconciliation;
-  const check = (s.scans ?? []).at(-1);
+  const scans = s.scans ?? [];
+  const check = scans[scans.length - 1]; // not .at(-1): Safari before 15.4
   const claim = (s.claims ?? []).find((c: any) => PAYMENT_CLAIMS.has(c.kind) && c.amount_cents != null);
   const covered = s.promise?.amount_cents != null && rec && s.promise.amount_cents >= rec.outstanding_cents;
   for (const m of rec?.mismatches ?? []) {
@@ -77,7 +78,8 @@ const ago = (iso?: string) => (iso ? (Date.now() - Date.parse(iso)) / 1000 : Inf
 export function callMood(s: any, running?: string | null): { mood: Mood; line: string; sub?: string } {
   if (!s) return { mood: "idle", line: "No call yet." };
   if (running) return { mood: "thinking", line: toolLine(running) };
-  const last = (s.tool_calls ?? []).at(-1);
+  const calls = s.tool_calls ?? [];
+  const last = calls[calls.length - 1];
   if (last && !last.refused && ago(last.at) < 3) return { mood: "thinking", line: toolLine(last.tool) };
   // the most recent of: a refusal, a hand-off
   const badPayee = [...(s.payee_checks ?? [])].reverse().find((p: any) => !p.match);

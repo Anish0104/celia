@@ -1,6 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useReducedMotion } from "framer-motion";
 import { celiaCue, celiaLabel, onCeliaCue, type Cue, type Mood } from "@/lib/celia";
 import { useTheme } from "@/lib/theme";
@@ -39,18 +39,32 @@ function when3D(go: () => void) {
 }
 
 let webgl: boolean | null = null;
-/** Checked once per page load; the probe context is released right away (browsers cap live contexts). */
+/** Checked once per page load; the probe context is released right away (browsers cap live contexts).
+ *  WebGL2 only: three.js no longer supports WebGL1, so a WebGL1-only device (older iPhones) gets the 2D Celia. */
 function hasWebGL() {
   if (webgl !== null) return webgl;
   try {
     const c = document.createElement("canvas");
-    const g = (c.getContext("webgl2") || c.getContext("webgl")) as WebGLRenderingContext | null;
+    const g = c.getContext("webgl2") as WebGL2RenderingContext | null;
     webgl = !!g;
     g?.getExtension("WEBGL_lose_context")?.loseContext();
   } catch {
     webgl = false;
   }
   return webgl;
+}
+
+/** If the 3D Celia throws (WebGL context can't be created, a shader fails, her chunk fails to load),
+ *  she falls back to the 2D drawing instead of taking the page down. */
+class Fallback2D extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(e: unknown) {
+    webgl = false; // the other Celias on the page stay 2D too
+    console.warn("Celia 3D unavailable, showing 2D:", e instanceof Error ? e.message : e);
+    this.props.onFail();
+  }
+  render() { return this.state.failed ? null : this.props.children; }
 }
 
 // ---- page-wide: no input for 45 s -> she gets sleepy; any input wakes her (with a stretch)
@@ -161,8 +175,10 @@ export default function Celia({ mood = "idle", tier, size = "medium", className 
       </div>
       {want3D && (
         <div style={{ position: "absolute", inset: 0, opacity: show3D ? 1 : 0, transition: "opacity .5s ease" }}>
-          <Celia3D mood={shown} dark={theme === "dark"} size={px} bus={bus}
-            onReady={() => setReady(true)} onLost={() => setLost(true)} onRestored={() => setLost(false)} />
+          <Fallback2D onFail={() => { setReady(false); setWant3D(false); }}>
+            <Celia3D mood={shown} dark={theme === "dark"} size={px} bus={bus}
+              onReady={() => setReady(true)} onLost={() => setLost(true)} onRestored={() => setLost(false)} />
+          </Fallback2D>
         </div>
       )}
     </div>

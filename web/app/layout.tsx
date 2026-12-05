@@ -1,6 +1,7 @@
 import "./globals.css";
 import type { ReactNode } from "react";
 import { Figtree } from "next/font/google";
+import { POLYFILL_BOOT } from "@/lib/polyfills";
 import { THEME_BOOT } from "@/lib/theme";
 import Navbar from "./_components/Navbar";
 
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" data-theme="light" className={sans.variable} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: POLYFILL_BOOT }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>
       <body>

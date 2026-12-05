@@ -24,6 +24,25 @@ function toBase64(bytes: Uint8Array) {
   return btoa(s);
 }
 
+/** An AudioContext at `rate` if the browser allows it, else at its own rate. Older iOS Safari only has
+ *  webkitAudioContext, and some versions refuse a custom sampleRate. */
+function audioContext(rate: number): AudioContext {
+  const AC: typeof AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+  try { return new AC({ sampleRate: rate }); } catch { return new AC(); }
+}
+
+/** Linear resample to `to` Hz (only used when the mic context couldn't run at 16 kHz). */
+function resample(f32: Float32Array, from: number, to: number): Float32Array {
+  if (from === to) return f32;
+  const n = Math.floor(f32.length * to / from);
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = i * from / to, j = Math.floor(x), k = Math.min(j + 1, f32.length - 1);
+    out[i] = f32[j] + (f32[k] - f32[j]) * (x - j);
+  }
+  return out;
+}
+
 function pcm16(f32: Float32Array) {
   const out = new Int16Array(f32.length);
   for (let i = 0; i < f32.length; i++) {
@@ -35,7 +54,7 @@ function pcm16(f32: Float32Array) {
 
 /** Plays Celia's 24 kHz PCM chunks back to back; cleared when the caller interrupts. */
 function player() {
-  const ctx = new AudioContext({ sampleRate: OUT_RATE });
+  const ctx = audioContext(OUT_RATE);
   let at = 0;
   const playing = new Set<AudioBufferSourceNode>();
   return {
@@ -124,14 +143,14 @@ export async function startLive(callId: string, h: LiveHandlers): Promise<LiveCa
 
   // microphone -> 16 kHz PCM -> the session
   const mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
-  const inCtx = new AudioContext({ sampleRate: IN_RATE });
+  const inCtx = audioContext(IN_RATE);
   const src = inCtx.createMediaStreamSource(mic);
   const proc = inCtx.createScriptProcessor(2048, 1, 1);
   const mute = inCtx.createGain();
   mute.gain.value = 0;
   proc.onaudioprocess = (e) => {
     if (closed || !session) return;
-    session.sendRealtimeInput({ audio: { data: toBase64(pcm16(e.inputBuffer.getChannelData(0))), mimeType: `audio/pcm;rate=${IN_RATE}` } });
+    session.sendRealtimeInput({ audio: { data: toBase64(pcm16(resample(e.inputBuffer.getChannelData(0), inCtx.sampleRate, IN_RATE))), mimeType: `audio/pcm;rate=${IN_RATE}` } });
   };
   src.connect(proc); proc.connect(mute); mute.connect(inCtx.destination);
 

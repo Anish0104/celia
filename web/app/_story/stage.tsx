@@ -89,8 +89,9 @@ export function useNarrow(query = "(max-width: 960px)") {
     const m = window.matchMedia(query);
     const on = () => setNarrow(m.matches);
     on();
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
+    // Safari before 14 only has the old addListener/removeListener
+    if (m.addEventListener) m.addEventListener("change", on); else m.addListener(on);
+    return () => { if (m.removeEventListener) m.removeEventListener("change", on); else m.removeListener(on); };
   }, [query]);
   return narrow;
 }
