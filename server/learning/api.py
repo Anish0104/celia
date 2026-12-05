@@ -190,7 +190,8 @@ def demo_reset(replay_steps: int | None = None, stop_at_pending_promotion: bool 
                promotion_tier: int | None = None) -> dict:
     """One call before a rehearsal or the live demo: clear Juvana's runtime state, then set trust.
 
-    Clears: stored cases + raw emails, scored outcomes, live preferences, the rerank idea cache.
+    Clears: stored cases + raw emails, scored outcomes, live preferences, the rerank idea cache,
+            call-scene scans and voice turns.
     Keeps:  the 4 scripted seed preferences (in code), the dataset, the backtest cache.
     Trust:  re-seeded from the replay if replay_steps is given, else fresh ($5,000).
     The ledger is never touched (it is append-only and owned by the ledger module).
@@ -199,7 +200,9 @@ def demo_reset(replay_steps: int | None = None, stop_at_pending_promotion: bool 
     from server.reader.util import state_dir
     d = state_dir()
     cleared = []
-    for name in ("cases.json", OUTCOMES_FILE, PREFS_FILE, IDEA_CACHE):
+    from server.reader.call import CALLS_FILE, reset_calls
+    reset_calls()
+    for name in ("cases.json", OUTCOMES_FILE, PREFS_FILE, IDEA_CACHE, CALLS_FILE):
         if (d / name).exists():
             (d / name).unlink()
             cleared.append(name)
