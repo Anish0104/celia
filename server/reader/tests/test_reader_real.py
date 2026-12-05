@@ -67,6 +67,7 @@ def test_invoice_case_then_attach_email():
     r = post(channel="invoice", invoice_id="INV-4471")
     assert r.status_code == 200, r.text
     first = r.json()
+    C.Case.model_validate(first)
     assert first["source"]["channel"] == "invoice"
     assert first["request"]["type"] == "other" and first["flags"] == []
 
