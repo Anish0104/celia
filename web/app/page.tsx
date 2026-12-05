@@ -23,6 +23,13 @@ export default function Dashboard() {
         <h3>Case · {c.customer.name}</h3>
         <p>{c.invoice.id} · {usd(c.invoice.amount_cents)} · {c.invoice.days_late} days late</p>
         <p className="muted">Request: {c.request.type}</p>
+        {c.customer.history && (
+          <p className="muted">
+            History: {c.customer.history.invoices} invoices · avg {c.customer.history.avg_days_late} days late ·{" "}
+            {c.customer.history.disputes} disputes{" "}
+            <span className="pill" style={{ fontSize: 11 }}>IBM sample AR data</span>
+          </p>
+        )}
         {c.flags.map((f: any, i: number) => <p key={i} className="red">⚑ {f.kind}: “{f.excerpt}”</p>)}
         <ContextPanel ctx={c.context} />
       </div>

@@ -253,3 +253,17 @@ def test_enrich_endpoint(env):
     r = client.post("/context/enrich", json={"case": CASE})
     assert r.status_code == 200 and r.json()["context"]["news_source"] == "you.com"
 
+
+
+def test_acme_fixture_history_matches_its_dataset_customer():
+    """The Acme fixture's history is IBM sample customer 4640-FGEJI, computed from ar_train.csv."""
+    if not memory.TRAIN_CSV.exists():
+        pytest.skip("data/ar_train.csv not present (run notebooks/data_split.py)")
+    dc = api.profiles()["C-0042"]["dataset_customer"]
+    inv = memory.by_customer(memory.load_rows())[dc]
+    late = [float(i["DaysLate"]) for i in inv]
+    assert CASE["customer"]["history"] == {
+        "invoices": len(inv),
+        "avg_days_late": round(sum(late) / len(inv), 1),
+        "disputes": sum(1 for i in inv if i["Disputed"].strip().lower() == "yes"),
+    }

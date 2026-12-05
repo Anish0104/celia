@@ -10,9 +10,9 @@
     "name": "Acme Corp",
     "years_as_customer": 6,
     "history": {
-      "invoices": 31,
-      "avg_days_late": 9.4,
-      "disputes": 2
+      "invoices": 27,
+      "avg_days_late": 4.1,
+      "disputes": 8
     }
   },
   "invoice": {
