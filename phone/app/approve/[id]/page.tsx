@@ -59,7 +59,7 @@ export default function IntentPage({ params }: { params: Promise<{ id: string }>
   if (!intent || !model) return <div className="scr"><p className="muted" aria-live="polite">Loading…</p></div>;
   const n = assistant.note;
   const face = approvalFace({ open: intent.status === "pending" || intent.status === "needs_approval", model, result, busy,
-    reading: assistant.phase === "reading" || assistant.panelOpen, note: n ? (n.r.refused === "action_not_allowed" ? "refused" : "note") : null,
+    reading: assistant.phase === "reading" || (assistant.panelOpen && !assistant.note), note: n ? (n.r.refused === "action_not_allowed" ? "refused" : "note") : null,
     status: intent.status });
   return <ApprovalView intent={intent} model={model} face={face} busy={busy} result={result} at={at} receipt
     callRef={refs.call} onApprove={() => act("approve")} onDecline={() => act("decline")} onAsk={assistant.open}

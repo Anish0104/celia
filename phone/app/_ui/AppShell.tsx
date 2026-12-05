@@ -70,6 +70,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const [notes, setNotes] = useState<Note[]>([]);
   const [run, setRun] = useState<number | null>(null);
   const [q, setQ] = useState("");
+  const [pending, setPending] = useState<string | null>(null);   // the question Celia is answering
+  const [shown, setShown] = useState<Note | null>(null);          // an older answer picked with "Show on screen"
   const [err, setErr] = useState("");
   const [listening, setListening] = useState(false);
   const [slots, setSlots] = useState<Record<string, number>>({});
@@ -84,7 +86,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => { setItems(registry.items()); return registry.subscribe(() => setItems(registry.items())); }, [registry]);
   useEffect(() => {   // history resets per screen
     timers.current.forEach(clearTimeout); timers.current = [];
-    setNotes([]); setSeen([]); setPhase("idle"); setPanelOpen(false); setRun(null); setErr("");
+    setNotes([]); setSeen([]); setPhase("idle"); setPanelOpen(false); setRun(null); setErr(""); setPending(null); setShown(null);
   }, [screen]);
 
   const sweep = useCallback(() => {
@@ -105,18 +107,20 @@ export default function AppShell({ children }: { children: ReactNode }) {
     const onScreen = new Set(items.map((i) => `${i.ref.kind}:${i.ref.id}`));
     return appItems(allIntents, trust).filter((i) => i.ref.kind !== "intent" || !onScreen.has(`intent:${i.ref.id}`));
   }, [allIntents, trust, items]);
-  const note = notes[notes.length - 1] ?? null;
+  const note = shown ?? notes[notes.length - 1] ?? null;
   const submit = useCallback(async (question: string) => {
     const text = question.trim();
-    if (!text) return;
-    setPhase("answering"); setErr("");
+    if (!text || pending) return;
+    setPhase("answering"); setErr(""); setPending(text); setQ("");
     try {
       // screens without their own context (receipt, submit, pay) ask as the inbox, the app-wide view
       const context = [...(seen.length ? seen : registry.items()), ...app];
       const r = await ask(screen ?? "inbox", context, text, notes.map((n) => ({ q: n.q, a: n.r.answer })).slice(-6));
-      setNotes((ns) => [...ns, { q: text, r }].slice(-6)); setQ(""); setPanelOpen(false); setPhase("idle");
-    } catch (e: any) { setErr(String(e?.message || e)); setPhase("error"); }
-  }, [screen, seen, notes, registry, app]);
+      // the panel stays open: the answer joins the conversation and you can keep asking
+      setNotes((ns) => [...ns, { q: text, r }].slice(-12)); setShown(null); setPhase("seen");
+    } catch (e: any) { setErr(String(e?.message || e)); setQ(text); setPhase("error"); }
+    finally { setPending(null); }
+  }, [screen, seen, notes, registry, app, pending]);
 
   const listen = () => {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -146,6 +150,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
     el.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "center" });
     el.classList.add("hl"); setTimeout(() => el.classList.remove("hl"), 1500);
   }, [registry]);
+
+  // "Show on screen": close the chat and show that answer under the thing it's about (a refusal points at Approve)
+  const show = useCallback((n: Note) => {
+    setShown(n); setPanelOpen(false); setPhase("idle");
+    if (n.r.refused === "action_not_allowed") setTimeout(() => elFor("btn_approve")?.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "center" }), 50);
+  }, []);
+  const citeFromChat = useCallback((refId: string) => { setPanelOpen(false); setPhase("idle"); setTimeout(() => cite(refId), 50); }, [cite]);
 
   const registerSlot = useCallback((anchor: string) => {
     setSlots((s) => ({ ...s, [anchor]: (s[anchor] || 0) + 1 }));
@@ -177,7 +188,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   const label = alert ? "Celia needs you" : listening ? "Listening…" : phase === "reading" ? "Reading…"
     : phase === "answering" ? "Thinking…" : panelOpen ? `What I see · ${seen.length + app.length}`
-    : notes.length ? `Celia · ${notes.length} note${notes.length > 1 ? "s" : ""} · tap to reopen` : capsuleLine(allIntents);
+    : notes.length ? `Celia · ${notes.length} message${notes.length > 1 ? "s" : ""} · tap to continue` : capsuleLine(allIntents);
   // Celia is app-wide: the capsule is on every screen except full-page single tasks (register, control, the call)
   const showCapsule = !!alert || !/^\/(register|control|call)(\/|$)/.test(path);
   // the screen's default questions you haven't asked yet, topped up with the last answer's follow-ups
@@ -193,7 +204,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
             needs={!!alert} onPointerDown={down} onPointerUp={up} onPointerLeave={() => hold.current && clearTimeout(hold.current)} />}
           <Sweep run={run} />
           {panelOpen && <WhatISeePanel items={seen} app={app} total={seen.length + app.length} q={q} setQ={setQ} onAsk={submit} chips={chips}
-            busy={false} err={err} />}
+            pending={pending} err={err} notes={notes} onShow={show} onCite={citeFromChat}
+            onClose={() => { setPanelOpen(false); setPhase("idle"); }} />}
           {note && !panelOpen && (refused || !inFlow) && <MarginNote note={note} pinned onCite={cite} />}
           <main>{children}</main>
           <SandboxTag mock={mock} />
