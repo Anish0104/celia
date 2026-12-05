@@ -10,3 +10,28 @@ a { color: var(--blue); }
 .pill { display:inline-block; border:1px solid currentColor; border-radius:999px; padding:2px 10px; font-size:12px; }
 button { background: var(--green); color: #06120c; border: 0; border-radius: 10px; padding: 12px 18px; font-weight: 700; font-size: 16px; }
 nav a { margin-right: 14px; }
+
+/* ---------- demo dashboard (projector: large type) */
+.dash { font-size: 20px; line-height: 1.4; }
+.dash h2 { font-size: 30px; margin: 0 0 8px; }
+.dash h3 { font-size: 24px; margin: 0 0 10px; }
+.dash .card { padding: 22px; }
+.dash .big { font-size: 40px; font-weight: 800; letter-spacing: -0.5px; }
+.dash .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.dash .label { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+.dash button.secondary { background: transparent; color: var(--text); border: 1px solid var(--line); }
+.dash button.danger { background: var(--red); color: #1a0506; }
+.dash button:disabled { opacity: .5; }
+.pill.dim { color: var(--muted); }
+.flash { width: 100%; border-radius: 14px; padding: 22px; font-size: 34px; font-weight: 800; text-align: center;
+  background: rgba(61,220,151,.15); border: 2px solid var(--green); color: var(--green); animation: flash 1.2s ease-out 1; }
+.flash.bad { background: rgba(255,90,95,.12); border-color: var(--red); color: var(--red); }
+@keyframes flash { 0% { background: rgba(61,220,151,.6); } 100% { background: rgba(61,220,151,.15); } }
+.chain { display: flex; gap: 6px; flex-wrap: wrap; }
+.block { min-width: 112px; padding: 8px 10px; border-radius: 8px; font-size: 13px; border: 1px solid var(--green);
+  color: var(--green); background: rgba(61,220,151,.08); }
+.block.bad { border-color: var(--red); color: var(--red); background: rgba(255,90,95,.1); }
+.demobar { position: sticky; top: 0; z-index: 10; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+  padding: 10px 12px; margin: 12px 0; border: 1px dashed var(--amber); border-radius: 12px; background: var(--panel); }
+.demobar button { padding: 8px 12px; font-size: 14px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85em; word-break: break-all; }
