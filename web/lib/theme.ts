@@ -22,8 +22,14 @@ export function useTheme(): [Theme, () => void] {
   }, []);
   const toggle = useCallback(() => {
     const next: Theme = read() === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem(THEME_KEY, next); } catch {}
+    const apply = () => {
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem(THEME_KEY, next); } catch {}
+    };
+    // 300 ms cross-fade where the browser supports view transitions (CSS sets the duration)
+    const d = document as any;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (d.startViewTransition && !reduce) d.startViewTransition(apply); else apply();
   }, []);
   return [theme, toggle];
 }
