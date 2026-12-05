@@ -1,0 +1,6 @@
+{
+  "intent_id": "int_77c",
+  "payment_url": "/pay/mock/int_77c",
+  "status": "link_created",
+  "provider": "mock"
+}

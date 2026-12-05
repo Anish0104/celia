@@ -1,0 +1,21 @@
+{
+  "intent_id": "int_77c",
+  "case_id": "case_4471",
+  "decision_id": "dec_9a1",
+  "idea_id": "idea_plan3",
+  "customer_id": "C-0042",
+  "payee": "account_on_file",
+  "terms": {
+    "installments": 3,
+    "amount_each_cents": 1600000,
+    "interval_days": 30,
+    "start_date": "2027-01-01"
+  },
+  "total_cents": 4800000,
+  "canonical": "{\"customer_id\":\"C-0042\",\"intent_id\":\"int_77c\",\"invoice_id\":\"INV-4471\",\"payee\":\"account_on_file\",\"terms\":{\"amount_each_cents\":1600000,\"installments\":3,\"interval_days\":30,\"start_date\":\"2027-01-01\"},\"total_cents\":4800000}",
+  "hash": "d8e83de052160efea110ac6fccf27411aba0679eee02985dd5c4cb21a48bd1da",
+  "status": "signed",
+  "signed_by": "judge-1",
+  "signed_at": "2026-12-05T15:04:40Z",
+  "credential_id": "cred_fixture"
+}

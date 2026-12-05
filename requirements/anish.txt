@@ -1,0 +1,4 @@
+-r ../requirements.txt
+webauthn>=2.2          # py_webauthn (passkeys)
+google-genai>=1.0      # Gemini (Reckless Twin)
+cognee                 # customer memory

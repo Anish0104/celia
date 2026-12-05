@@ -1,0 +1,24 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# node
+web/node_modules/
+web/.next/
+web/out/
+
+# data (raw datasets and runtime logs stay local)
+data/*.csv
+data/*.jsonl
+data/*.parquet
+data/raw/
+
+.DS_Store
+.vscode/settings.json

@@ -1,0 +1,19 @@
+{
+  "outcome_id": "out_1",
+  "intent_id": "int_77c",
+  "case_id": "case_4471",
+  "forecast": {
+    "p_on_time": 0.82,
+    "interval": {
+      "lo": "2027-01-03",
+      "hi": "2027-03-20"
+    }
+  },
+  "actual": {
+    "paid_on_time": true,
+    "recovered_cents": 4800000,
+    "settled_date": "2027-03-02"
+  },
+  "brier": 0.0324,
+  "source": "demo"
+}

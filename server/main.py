@@ -1,0 +1,41 @@
+"""Moneyverse API. Owner: Anish. Mounts every module's router."""
+import os
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from shared.config import status
+from server.reader.router import router as reader_router
+from server.decision.router import router as decision_router
+from server.policy.router import router as policy_router
+from server.trust.router import router as trust_router
+from server.signing.router import router as signing_router
+from server.payments.router import router as payments_router
+from server.twin.router import router as twin_router
+from server.ledger.router import router as ledger_router
+from server.learning.router import router as learning_router
+from server.backtest.router import router as backtest_router
+from server.attack_eval.router import router as attack_eval_router
+
+app = FastAPI(title="Moneyverse", version="0.1.0")
+
+origins = {"http://localhost:3000", os.getenv("FRONTEND_ORIGIN", "http://localhost:3000")}
+app.add_middleware(CORSMiddleware, allow_origins=list(origins), allow_credentials=True,
+                   allow_methods=["*"], allow_headers=["*"])
+
+app.include_router(reader_router)
+app.include_router(decision_router)
+app.include_router(policy_router)
+app.include_router(trust_router)
+app.include_router(signing_router)
+app.include_router(payments_router)
+app.include_router(twin_router)
+app.include_router(ledger_router)
+app.include_router(learning_router)
+app.include_router(backtest_router)
+app.include_router(attack_eval_router)
+
+
+@app.get("/health")
+def health():
+    return {"ok": True, "modules": status()}

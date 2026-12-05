@@ -1,0 +1,39 @@
+// All API calls go through here. With NEXT_PUBLIC_MOCK=1 they read web/public/fixtures/*.json.
+const MOCK = process.env.NEXT_PUBLIC_MOCK !== "0";
+const BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+const FIXTURE: Record<string, string> = {
+  "GET /cases": "case", "POST /cases": "case", "POST /decide": "decision", "GET /trust": "trust",
+  "POST /intents": "intent", "POST /sign": "intent_signed", "POST /tamper-test": "tamper",
+  "POST /pay": "payment", "POST /twin": "twin", "GET /ledger": "ledger", "POST /ledger/tamper": "ledger_tampered",
+  "GET /backtest": "backtest", "GET /attack-eval": "attack_eval", "POST /outcomes": "outcome",
+};
+
+function fixtureFor(method: string, path: string): string | undefined {
+  const keys = Object.keys(FIXTURE).sort((a, b) => b.length - a.length);
+  for (const k of keys) {
+    const [m, p] = k.split(" ");
+    if (m === method && (path === p || path.startsWith(p + "/") || path.endsWith(p))) return FIXTURE[k];
+  }
+  return undefined;
+}
+
+export async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const method = init.method || "GET";
+  if (MOCK) {
+    const name = fixtureFor(method, path);
+    if (!name) throw new Error(`No fixture for ${method} ${path}`);
+    const r = await fetch(`/fixtures/${name}.json`);
+    return r.json();
+  }
+  const r = await fetch(`${BASE}${path}`, {
+    method,
+    headers: init.body ? { "Content-Type": "application/json" } : undefined,
+    body: init.body ? JSON.stringify(init.body) : undefined,
+  });
+  if (!r.ok) throw new Error(`${method} ${path} -> ${r.status}`);
+  return r.json();
+}
+
+export const usd = (cents: number) =>
+  (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
