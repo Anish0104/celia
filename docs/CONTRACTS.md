@@ -84,6 +84,8 @@ Optional `"needs_signature": true` is set for `refund_or_credit` ideas; the deci
  "history": [{"t": "2026-03-01", "limit_cents": 800000, "event": "promotion"}]}
 ```
 
+Trust may also include optional `pending_promotion` (a dict with `proposed_ceiling_cents`, or null), `ceiling_cents` (int or null) and `n_outcomes` (int or null).
+
 ## 5. Intent (Signing Engine, ANISH)
 
 ```json
@@ -142,12 +144,14 @@ Types: `case_read`, `flag_raised`, `decision_made`, `policy_checked`, `human_ask
 
 | Method + path | Owner | Request | Response | Fixture |
 |---|---|---|---|---|
-| `POST /cases` | JUVANA | `{"channel","raw_text"}` | Case | `case.json` |
+| `POST /cases` | JUVANA | `{"channel","raw_text"}`, optional `invoice_id` (with `channel:"invoice"`: opens a case from our records), optional `case_id` (attaches an email to an existing case; amounts never change) | Case. Errors: 422 `{"error":"unknown_invoice","flags":[...]}`; unknown case → 404 | `case.json` |
 | `GET /cases/{id}` | JUVANA | none | Case | `case.json` |
 | `POST /decide` | NAVNEET | `{"case_id"}` | Decision | `decision.json` |
 | `POST /policy/check` | ANISH | `{"idea","case"}` | PolicyResult | `policy_ok.json`, `policy_block.json` |
 | `GET /trust` | JUVANA | none | Trust | `trust.json` |
 | `POST /trust/seed` | JUVANA | `{"replay_steps"}` | Trust (live state set from the replay after K outcomes; demo setup) | `trust.json` |
+| `POST /trust/promotion/approve` | JUVANA | `{}` | Trust | `trust.json` |
+| `POST /trust/reset` | JUVANA | `{}` | fresh Trust | none |
 | `POST /passkeys/register/options` | ANISH | `{"user"}` | WebAuthn options | none |
 | `POST /passkeys/register/verify` | ANISH | attestation | `{"ok","credential_id"}` | none |
 | `POST /intents` | ANISH | `{"decision_id","idea_id"}` | Intent | `intent.json` |
@@ -162,7 +166,7 @@ Types: `case_read`, `flag_raised`, `decision_made`, `policy_checked`, `human_ask
 | `POST /ledger/tamper` | NAVNEET | `{"seq","field","value"}` | `{"verify":{"ok":false,"first_bad_seq":3}}` | `ledger_tampered.json` |
 | `POST /outcomes` | JUVANA | Outcome (without brier) | Outcome + new Trust | `outcome.json` |
 | `POST /preferences` | JUVANA | Preference | `{"ok":true}` | none |
-| `GET /backtest` | JUVANA | none | `{"steps":[{"t","limit_cents","brier","event"}],"brier","calibration":[...],"coverage"}` | `backtest.json` |
+| `GET /backtest` | JUVANA | none | `{"steps":[{"t","limit_cents","brier","event"}],"brier","calibration":[...],"coverage"}`. Step `event`: `outcome` \| `promotion` \| `big_miss` \| `halving_recovered`; `promotion` steps carry `promotion.proposed_ceiling_cents`. UI label: "replay on held-out data" | `backtest.json` |
 | `GET /attack-eval` | NAVNEET | none | `{"n","flag_rate","actions_taken","field_integrity","examples":[...]}` | `attack_eval.json` |
 | `GET /events/stream` | NAVNEET | SSE | live Event stream for the dashboard | none |
 

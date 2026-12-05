@@ -13,7 +13,7 @@ class Model(BaseModel):
 
 # ---------- Case (Reader, Juvana; context added by Anish)
 class Source(Model):
-    channel: Literal["email", "qr_form"]
+    channel: Literal["email", "qr_form", "invoice"]
     raw_ref: str
 
 
@@ -152,6 +152,9 @@ class Trust(Model):
     tier: int
     halvings: int
     history: list[TrustPoint] = []
+    pending_promotion: Optional[dict] = None  # {"proposed_ceiling_cents": int, ...}
+    ceiling_cents: Optional[int] = None
+    n_outcomes: Optional[int] = None
 
 
 # ---------- Intent (Anish)
