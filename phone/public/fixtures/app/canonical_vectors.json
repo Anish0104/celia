@@ -1,0 +1,52 @@
+{
+  "_note": "Canonical JSON + SHA-256 test vectors, written by the backend (shared/canonical.py). The phone app's TypeScript canonicalization must reproduce them exactly.",
+  "cases": [
+    {
+      "name": "intent signed fields (from intent.json canonical)",
+      "obj": {
+        "customer_id": "C-0042",
+        "intent_id": "int_77c",
+        "invoice_id": "INV-4471",
+        "payee": "account_on_file",
+        "terms": {
+          "amount_each_cents": 1600000,
+          "installments": 3,
+          "interval_days": 30,
+          "start_date": "2027-01-01"
+        },
+        "total_cents": 4800000
+      },
+      "canonical": "{\"customer_id\":\"C-0042\",\"intent_id\":\"int_77c\",\"invoice_id\":\"INV-4471\",\"payee\":\"account_on_file\",\"terms\":{\"amount_each_cents\":1600000,\"installments\":3,\"interval_days\":30,\"start_date\":\"2027-01-01\"},\"total_cents\":4800000}",
+      "sha256": "d8e83de052160efea110ac6fccf27411aba0679eee02985dd5c4cb21a48bd1da"
+    },
+    {
+      "name": "decision wrapper",
+      "obj": {
+        "decision": "decline",
+        "intent_hash": "d8e83de052160efea110ac6fccf27411aba0679eee02985dd5c4cb21a48bd1da",
+        "intent_id": "int_77c"
+      },
+      "canonical": "{\"decision\":\"decline\",\"intent_hash\":\"d8e83de052160efea110ac6fccf27411aba0679eee02985dd5c4cb21a48bd1da\",\"intent_id\":\"int_77c\"}",
+      "sha256": "01f2ed0a167b0826a92134708cfd452a080d63d6d10bd8864b1f96964d943d68"
+    },
+    {
+      "name": "unicode, nesting, key order, escapes",
+      "obj": {
+        "z": [
+          3,
+          1,
+          {
+            "b": null,
+            "a": true
+          }
+        ],
+        "é": "Café – 7 days “late”",
+        "a": "line\nbreak \"quoted\" back\\slash",
+        "M": -5,
+        "emoji": "✓"
+      },
+      "canonical": "{\"M\":-5,\"a\":\"line\\nbreak \\\"quoted\\\" back\\\\slash\",\"emoji\":\"✓\",\"z\":[3,1,{\"a\":true,\"b\":null}],\"é\":\"Café – 7 days “late”\"}",
+      "sha256": "e8b0fae2eef1a840a31293852b00e896aade7b9715a756a06c25ac1ba44103c7"
+    }
+  ]
+}

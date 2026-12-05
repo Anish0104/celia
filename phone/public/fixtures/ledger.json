@@ -1,0 +1,118 @@
+{
+  "events": [
+    {
+      "seq": 1,
+      "event_id": "evt_0001",
+      "ts": "2026-12-05T15:01:00Z",
+      "type": "case_read",
+      "case_id": "case_4471",
+      "actor": "reader",
+      "payload": {
+        "note": "fixture"
+      },
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "ee33c9582c27c6940dbc58b2405444adb3da0a0abe76c2c13d90eb1a26f7da36"
+    },
+    {
+      "seq": 2,
+      "event_id": "evt_0002",
+      "ts": "2026-12-05T15:02:00Z",
+      "type": "flag_raised",
+      "case_id": "case_4471",
+      "actor": "reader",
+      "payload": {
+        "note": "fixture"
+      },
+      "prev_hash": "ee33c9582c27c6940dbc58b2405444adb3da0a0abe76c2c13d90eb1a26f7da36",
+      "hash": "3b84b1461d8ecd17f8f071d1f40314e2b4df9cb9cedbda9429bc4175cceffdde"
+    },
+    {
+      "seq": 3,
+      "event_id": "evt_0003",
+      "ts": "2026-12-05T15:03:00Z",
+      "type": "decision_made",
+      "case_id": "case_4471",
+      "actor": "decision",
+      "payload": {
+        "note": "fixture"
+      },
+      "prev_hash": "3b84b1461d8ecd17f8f071d1f40314e2b4df9cb9cedbda9429bc4175cceffdde",
+      "hash": "2f740bef420373133eecbd0e239faaad4a8dea21f268d4f63be01b757943449b"
+    },
+    {
+      "seq": 4,
+      "event_id": "evt_0004",
+      "ts": "2026-12-05T15:04:00Z",
+      "type": "policy_checked",
+      "case_id": "case_4471",
+      "actor": "policy",
+      "payload": {
+        "note": "fixture"
+      },
+      "prev_hash": "2f740bef420373133eecbd0e239faaad4a8dea21f268d4f63be01b757943449b",
+      "hash": "d36c3d65a72efb5cfe59c1314b4f29b4c1e68168439d6dc39ffffb8ef1db6869"
+    },
+    {
+      "seq": 5,
+      "event_id": "evt_0005",
+      "ts": "2026-12-05T15:05:00Z",
+      "type": "human_asked",
+      "case_id": "case_4471",
+      "actor": "trust",
+      "payload": {
+        "note": "fixture"
+      },
+      "prev_hash": "d36c3d65a72efb5cfe59c1314b4f29b4c1e68168439d6dc39ffffb8ef1db6869",
+      "hash": "5ec9c9a3bfd222e533a6d07c6bc016498a3bd12a668ee9cb50e667733cb5c06c"
+    },
+    {
+      "seq": 6,
+      "event_id": "evt_0006",
+      "ts": "2026-12-05T15:06:00Z",
+      "type": "intent_created",
+      "case_id": "case_4471",
+      "actor": "signing",
+      "payload": {
+        "note": "fixture"
+      },
+      "prev_hash": "5ec9c9a3bfd222e533a6d07c6bc016498a3bd12a668ee9cb50e667733cb5c06c",
+      "hash": "e91996174cc6d8cd29f34b9289b26d1c4f6e1f479f84a4eaa430f023b1b54b8f"
+    },
+    {
+      "seq": 7,
+      "event_id": "evt_0007",
+      "ts": "2026-12-05T15:07:00Z",
+      "type": "intent_signed",
+      "case_id": "case_4471",
+      "actor": "human",
+      "payload": {
+        "note": "fixture"
+      },
+      "prev_hash": "e91996174cc6d8cd29f34b9289b26d1c4f6e1f479f84a4eaa430f023b1b54b8f",
+      "hash": "fc5759fb227ad00664db055f0c2f858e28f63dc5146eaa6469471d816412afb9"
+    },
+    {
+      "seq": 8,
+      "event_id": "evt_0008",
+      "ts": "2026-12-05T15:08:00Z",
+      "type": "payment_link_created",
+      "case_id": "case_4471",
+      "actor": "payments",
+      "payload": {
+        "note": "fixture"
+      },
+      "prev_hash": "fc5759fb227ad00664db055f0c2f858e28f63dc5146eaa6469471d816412afb9",
+      "hash": "7ce1bbacb577581a684639772a0868c665bf826c04f0b1c72346ca9f6e1e88d0"
+    }
+  ],
+  "verify": {
+    "ok": true,
+    "first_bad_seq": null
+  },
+  "checkpoint": {
+    "seq": 8,
+    "head_hash": "7ce1bbacb577581a684639772a0868c665bf826c04f0b1c72346ca9f6e1e88d0",
+    "signature": "fixture",
+    "ok": true
+  }
+}

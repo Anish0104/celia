@@ -1,0 +1,13 @@
+{
+  "_note": "Illustrative promise history for the demo customer (Acme Corp). No promises endpoint exists yet: GET /customers/{id}/promises is missing.",
+  "customer_id": "C-0042",
+  "customer": "Acme Corp",
+  "kept": 1,
+  "broken": 1,
+  "score": 0.5,
+  "promises": [
+    {"id": "prm_1", "amount_cents": 1500000, "due_date": "2026-07-15", "status": "kept", "p_keep": null, "note": "paid on time"},
+    {"id": "prm_2", "amount_cents": 2000000, "due_date": "2026-10-15", "status": "broken", "p_keep": null, "note": "paid 7 days late"},
+    {"id": "prm_3", "amount_cents": 1600000, "due_date": "2026-12-15", "status": "open", "p_keep": 0.38, "note": "promised on the call, after a $32,000 check"}
+  ]
+}

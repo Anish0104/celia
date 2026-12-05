@@ -1,0 +1,299 @@
+{
+  "label": "FIXTURE (not a real replay)",
+  "steps": [
+    {
+      "t": "2025-01-01",
+      "limit_cents": 500000,
+      "brier": 0.062,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-01-08",
+      "limit_cents": 500000,
+      "brier": 0.197,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-01-15",
+      "limit_cents": 500000,
+      "brier": 0.062,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-01-22",
+      "limit_cents": 500000,
+      "brier": 0.113,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-02-01",
+      "limit_cents": 500000,
+      "brier": 0.06,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-02-08",
+      "limit_cents": 500000,
+      "brier": 0.145,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-02-15",
+      "limit_cents": 500000,
+      "brier": 0.234,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-02-22",
+      "limit_cents": 500000,
+      "brier": 0.156,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-03-01",
+      "limit_cents": 800000,
+      "brier": 0.061,
+      "event": "promotion"
+    },
+    {
+      "t": "2025-03-08",
+      "limit_cents": 800000,
+      "brier": 0.152,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-03-15",
+      "limit_cents": 800000,
+      "brier": 0.22,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-03-22",
+      "limit_cents": 800000,
+      "brier": 0.064,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-04-01",
+      "limit_cents": 800000,
+      "brier": 0.064,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-04-08",
+      "limit_cents": 800000,
+      "brier": 0.222,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-04-15",
+      "limit_cents": 800000,
+      "brier": 0.131,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-04-22",
+      "limit_cents": 800000,
+      "brier": 0.238,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-05-01",
+      "limit_cents": 1280000,
+      "brier": 0.164,
+      "event": "promotion"
+    },
+    {
+      "t": "2025-05-08",
+      "limit_cents": 1280000,
+      "brier": 0.166,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-05-15",
+      "limit_cents": 1280000,
+      "brier": 0.058,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-05-22",
+      "limit_cents": 1280000,
+      "brier": 0.066,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-06-01",
+      "limit_cents": 1280000,
+      "brier": 0.181,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-06-08",
+      "limit_cents": 1280000,
+      "brier": 0.163,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-06-15",
+      "limit_cents": 1280000,
+      "brier": 0.113,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-06-22",
+      "limit_cents": 1280000,
+      "brier": 0.102,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-07-01",
+      "limit_cents": 2048000,
+      "brier": 0.184,
+      "event": "promotion"
+    },
+    {
+      "t": "2025-07-08",
+      "limit_cents": 2048000,
+      "brier": 0.113,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-07-15",
+      "limit_cents": 2048000,
+      "brier": 0.103,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-07-22",
+      "limit_cents": 2048000,
+      "brier": 0.076,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-08-01",
+      "limit_cents": 2048000,
+      "brier": 0.179,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-08-08",
+      "limit_cents": 2048000,
+      "brier": 0.141,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-08-15",
+      "limit_cents": 1024000,
+      "brier": 0.236,
+      "event": "big_miss"
+    },
+    {
+      "t": "2025-08-22",
+      "limit_cents": 1024000,
+      "brier": 0.237,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-09-01",
+      "limit_cents": 1024000,
+      "brier": 0.052,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-09-08",
+      "limit_cents": 1024000,
+      "brier": 0.174,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-09-15",
+      "limit_cents": 1024000,
+      "brier": 0.163,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-09-22",
+      "limit_cents": 1024000,
+      "brier": 0.07,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-10-01",
+      "limit_cents": 1024000,
+      "brier": 0.158,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-10-08",
+      "limit_cents": 1024000,
+      "brier": 0.151,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-10-15",
+      "limit_cents": 1024000,
+      "brier": 0.076,
+      "event": "outcome"
+    },
+    {
+      "t": "2025-10-22",
+      "limit_cents": 1024000,
+      "brier": 0.12,
+      "event": "outcome"
+    }
+  ],
+  "brier": 0.142,
+  "calibration": [
+    {
+      "bin": 0.0,
+      "predicted": 0.05,
+      "observed": -0.0
+    },
+    {
+      "bin": 0.1,
+      "predicted": 0.15,
+      "observed": 0.12
+    },
+    {
+      "bin": 0.2,
+      "predicted": 0.25,
+      "observed": 0.22
+    },
+    {
+      "bin": 0.3,
+      "predicted": 0.35,
+      "observed": 0.34
+    },
+    {
+      "bin": 0.4,
+      "predicted": 0.45,
+      "observed": 0.46
+    },
+    {
+      "bin": 0.5,
+      "predicted": 0.55,
+      "observed": 0.53
+    },
+    {
+      "bin": 0.6,
+      "predicted": 0.65,
+      "observed": 0.71
+    },
+    {
+      "bin": 0.7,
+      "predicted": 0.75,
+      "observed": 0.79
+    },
+    {
+      "bin": 0.8,
+      "predicted": 0.85,
+      "observed": 0.85
+    },
+    {
+      "bin": 0.9,
+      "predicted": 0.95,
+      "observed": 0.97
+    }
+  ],
+  "coverage": 0.79
+}

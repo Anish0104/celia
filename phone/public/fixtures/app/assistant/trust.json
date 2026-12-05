@@ -1,0 +1,70 @@
+{
+  "screen": "trust",
+  "_note": "MOCK_ASSISTANT canned answers (demo data). Matched by exact question or followup text.",
+  "qa": [
+    {
+      "question": "How did Celia earn this limit?",
+      "anchor": "limit",
+      "answer": "The limit grows when Celia's forecasts match what customers really paid, replayed on held-out invoices. Right now she can act alone up to $19,377.",
+      "citations": [
+        {
+          "source": "trust",
+          "ref_id": "current",
+          "label": "Current limit"
+        }
+      ],
+      "followups": [
+        "What happens after a big miss?",
+        "What does the promotion change?"
+      ]
+    },
+    {
+      "question": "What happens after a big miss?",
+      "anchor": "history",
+      "answer": "A big miss halves the limit straight away. Three good outcomes in a row undo one halving.",
+      "citations": [
+        {
+          "source": "trust",
+          "ref_id": "current",
+          "label": "Limit history"
+        }
+      ],
+      "followups": [
+        "How did Celia earn this limit?",
+        "What does the promotion change?"
+      ]
+    },
+    {
+      "question": "What does the promotion change?",
+      "anchor": "promotion",
+      "answer": "It raises the most Celia may ever handle alone from $32,500 to $40,000. Only you can approve it, with Face ID.",
+      "citations": [
+        {
+          "source": "trust",
+          "ref_id": "current",
+          "label": "Pending promotion"
+        }
+      ],
+      "followups": [
+        "How did Celia earn this limit?",
+        "What happens after a big miss?"
+      ]
+    }
+  ],
+  "default": {
+    "anchor": "limit",
+    "answer": "Celia can act alone up to $19,377. Anything above that comes to you.",
+    "citations": [
+      {
+        "source": "trust",
+        "ref_id": "current",
+        "label": "Current limit"
+      }
+    ],
+    "followups": [
+      "How did Celia earn this limit?",
+      "What happens after a big miss?",
+      "What does the promotion change?"
+    ]
+  }
+}

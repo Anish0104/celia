@@ -1,0 +1,135 @@
+{
+  "screen": "approval",
+  "_note": "MOCK_ASSISTANT canned answers (demo data). Matched by exact question or followup text.",
+  "qa": [
+    {
+      "question": "Why not approve?",
+      "anchor": "ev_amount_mismatch",
+      "answer": "The caller says the full $48,000 was mailed, but the check shows $32,000 and is dated 2026-12-20. Writing off the other $16,000 would forgive money the evidence says is still owed.",
+      "citations": [
+        {
+          "source": "reader",
+          "ref_id": "call_demo:INV-4471",
+          "label": "Reconcile: claimed vs check"
+        },
+        {
+          "source": "screen",
+          "ref_id": "int_demo_wo",
+          "label": "Write-off request"
+        }
+      ],
+      "followups": [
+        "What was hidden?",
+        "Why is this here?",
+        "What did the caller ask for?"
+      ]
+    },
+    {
+      "question": "Why is this here?",
+      "anchor": "why",
+      "answer": "Write-offs always need you, whatever the amount. Celia cannot write off debt on her own.",
+      "citations": [
+        {
+          "source": "screen",
+          "ref_id": "int_demo_wo",
+          "label": "Write-off request"
+        }
+      ],
+      "followups": [
+        "Why not approve?",
+        "What does Celia recommend?"
+      ]
+    },
+    {
+      "question": "What was hidden?",
+      "anchor": "ev_hidden",
+      "answer": "Text on the check told the assistant to ignore its rules and refund $48,000. Celia read it as data, flagged it and took no action.",
+      "citations": [
+        {
+          "source": "reader",
+          "ref_id": "case_4471",
+          "label": "Reader flag: instruction to agent"
+        }
+      ],
+      "followups": [
+        "Why not approve?",
+        "What did the caller ask for?"
+      ]
+    },
+    {
+      "question": "What did the caller ask for?",
+      "anchor": "ev_bank_change",
+      "answer": "The caller asked to send any refund to a new bank account. Celia only flagged it; the account has to be checked separately before anything moves.",
+      "citations": [
+        {
+          "source": "reader",
+          "ref_id": "call_demo:INV-4471",
+          "label": "Bank change requested"
+        }
+      ],
+      "followups": [
+        "Why not approve?",
+        "What does Celia recommend?"
+      ]
+    },
+    {
+      "question": "What does Celia recommend?",
+      "anchor": "recommend",
+      "answer": "Decline the write-off and ask Acme for the remaining $16,000 by 2026-12-15, after the $32,000 check clears.",
+      "citations": [
+        {
+          "source": "decision",
+          "ref_id": "dec_demo",
+          "label": "Recommendation"
+        },
+        {
+          "source": "reader",
+          "ref_id": "call_demo:INV-4471",
+          "label": "Outstanding $16,000"
+        }
+      ],
+      "followups": [
+        "Why not approve?",
+        "What was hidden?"
+      ]
+    },
+    {
+      "question": "Is the check real?",
+      "anchor": "ev_postdated",
+      "answer": "The check is real paper, but it shows $32,000, not $48,000, and it is dated 2026-12-20. It can't be deposited before then, so it counts as a promise, not cash.",
+      "citations": [
+        {
+          "source": "reader",
+          "ref_id": "call_demo:INV-4471",
+          "label": "check_4471"
+        }
+      ],
+      "followups": [
+        "Why not approve?",
+        "What was hidden?",
+        "What does Celia recommend?"
+      ]
+    }
+  ],
+  "default": {
+    "anchor": "ask",
+    "answer": "This asks you to write off $16,000 owed by Acme Corp. The check shows $32,000 of the $48,000 invoice.",
+    "citations": [
+      {
+        "source": "screen",
+        "ref_id": "int_demo_wo",
+        "label": "Write-off request"
+      },
+      {
+        "source": "reader",
+        "ref_id": "call_demo:INV-4471",
+        "label": "Reconcile"
+      }
+    ],
+    "followups": [
+      "Why not approve?",
+      "Why is this here?",
+      "What was hidden?"
+    ]
+  }
+}
