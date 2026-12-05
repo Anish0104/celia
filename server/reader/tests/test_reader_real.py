@@ -203,3 +203,14 @@ def test_unusual_but_visible_text_stays_visible():
                 '<div style="background-color:#222"><p style="color:#fff">Thanks</p></div>'):
         visible, spans = hidden.split(raw)
         assert visible and not spans
+
+
+def test_tagged_cases_never_take_the_demo_case_id():
+    from server.reader import api
+    judge = api.read("invoice", invoice_id="INV-4471", case_tag="judge")
+    assert judge["case_id"] == "case_4471_judge_1"
+    judge2 = api.read("qr_form", ATTACK, case_id=judge["case_id"])
+    assert judge2["case_id"] == "case_4471_judge_1"
+    assert api.read("invoice", invoice_id="INV-4471", case_tag="judge")["case_id"] == "case_4471_judge_2"
+    # the demo's invoice case still gets the plain id, even after judges submitted first
+    assert post(channel="invoice", invoice_id="INV-4471").json()["case_id"] == "case_4471"

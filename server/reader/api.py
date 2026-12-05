@@ -60,9 +60,19 @@ def _store_raw(raw_ref: str, raw_text: str) -> None:
     (d / f"{raw_ref}.txt").write_text(raw_text)
 
 
-def _case_id_for(invoice_id: str) -> str:
+def _case_id_for(invoice_id: str, tag: str | None = None) -> str:
+    """case_<invoice digits> for the first case of an invoice; case_<digits>_2, _3... after that.
+    With a tag (e.g. "judge"), always case_<digits>_<tag>_<n>, so tagged cases never take the plain id
+    the demo script uses."""
     digits = re.sub(r"\D", "", invoice_id) or new_id("x")
-    base, cases, n = f"case_{digits}", _load_all(), 2
+    cases = _load_all()
+    if tag:
+        tag = re.sub(r"[^a-z0-9]+", "", tag.lower())[:16] or "x"
+        n = 1
+        while f"case_{digits}_{tag}_{n}" in cases:
+            n += 1
+        return f"case_{digits}_{tag}_{n}"
+    base, n = f"case_{digits}", 2
     cid = base
     while cid in cases:
         cid, n = f"{base}_{n}", n + 1
@@ -119,12 +129,12 @@ def quarantine_read(raw_text: str) -> dict:
     return {"form": form, "flags": flags, "hidden": hidden, "extractor": extractor, "fallbacks": fallbacks}
 
 
-def _from_invoice(invoice_id: str | None) -> dict:
+def _from_invoice(invoice_id: str | None, case_tag: str | None = None) -> dict:
     ref = X.normalize_invoice_ref(invoice_id)
     rec = records.lookup(ref)
     if rec is None:
         raise _reject(invoice_id, "invoice not found in our records", "invoice", [])
-    cid = _case_id_for(ref)
+    cid = _case_id_for(ref, case_tag)
     case = {"case_id": cid, "received_at": now_iso(),
             "source": {"channel": "invoice", "raw_ref": f"inv_{ref.split('-', 1)[-1]}"},
             "customer": rec["customer"], "invoice": rec["invoice"],
@@ -137,7 +147,7 @@ def _from_invoice(invoice_id: str | None) -> dict:
     return case
 
 
-def _from_email(channel: str, raw_text: str, case_id: str | None) -> dict:
+def _from_email(channel: str, raw_text: str, case_id: str | None, case_tag: str | None = None) -> dict:
     q = quarantine_read(raw_text)
     form, flags = q["form"], q["flags"]
     ref = form["invoice_ref"]
@@ -157,7 +167,7 @@ def _from_email(channel: str, raw_text: str, case_id: str | None) -> dict:
         raise _reject(ref, "invoice not found in our records" if ref else "no invoice reference in the email",
                       channel, flags)
 
-    cid = existing["case_id"] if existing else _case_id_for(ref)
+    cid = existing["case_id"] if existing else _case_id_for(ref, case_tag)
     raw_ref = new_id("raw")
     _store_raw(raw_ref, raw_text)
     for fb in q["fallbacks"]:
@@ -188,15 +198,17 @@ def _from_email(channel: str, raw_text: str, case_id: str | None) -> dict:
 
 # ---------- public interface
 def read(channel: str, raw_text: str | None = None, invoice_id: str | None = None,
-         case_id: str | None = None) -> dict:
-    """Quarantined read -> Case. Raises ReaderReject (422) for an unknown invoice."""
+         case_id: str | None = None, case_tag: str | None = None) -> dict:
+    """Quarantined read -> Case. Raises ReaderReject (422) for an unknown invoice.
+    case_tag (optional): name new cases case_<digits>_<tag>_<n> (e.g. "judge" for QR submissions),
+    so they never take the plain case_<digits> id the demo uses."""
     if mocked("reader"):
         return fixtures.load("case")
     if channel == "invoice":
-        return _from_invoice(invoice_id)
+        return _from_invoice(invoice_id, case_tag)
     if not raw_text:
         raise ReaderReject({"error": "missing_raw_text", "detail": "raw_text is required for this channel"})
-    return _from_email(channel, raw_text, case_id)
+    return _from_email(channel, raw_text, case_id, case_tag)
 
 
 def get_case(case_id: str) -> dict:
