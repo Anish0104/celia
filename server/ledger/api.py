@@ -150,6 +150,24 @@ def insert_news(doc: dict) -> None:
     return None
 
 
+def save_doc(collection: str, key: str, doc: dict) -> None:
+    """Store a document (decisions, ...) in MongoDB, or a JSON file when Mongo is unavailable."""
+    doc = chain.clean(doc)
+    try:
+        store().put_doc(collection, key, doc)
+    except Exception as ex:  # noqa: BLE001
+        _switch_to_jsonl(f"{ex.__class__.__name__}: {ex}")
+        store().put_doc(collection, key, doc)
+        _flush_fallback()
+
+
+def load_doc(collection: str, key: str) -> Optional[dict]:
+    try:
+        return store().get_doc(collection, key)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 # ---------- checkpoints
 
 def checkpoint() -> Optional[dict]:
