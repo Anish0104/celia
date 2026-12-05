@@ -67,7 +67,7 @@ def scrub_summary(text: str) -> str:
 
 # ---------- regex extraction (fallback; also used in tests)
 TYPE_RULES = [
-    ("already_paid", r"\b(already paid|we paid|payment (?:was )?sent|sent (?:the )?payment|paid (?:it|this|in full)|"
+    ("already_paid", r"\b(already paid|we paid|paid twice|double[- ]paid|duplicate payment|overpaid|overpayment|payment (?:was )?sent|sent (?:the )?payment|paid (?:it|this|in full)|"
                      r"remitted)\b"),
     ("dispute", r"\b(dispute|disputing|incorrect|wrong amount|overcharged|never received|not received|"
                 r"damaged|billing error)\b"),

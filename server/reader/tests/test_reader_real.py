@@ -126,3 +126,27 @@ def test_payee_change_and_urgency_flags():
                                           "12-34567 urgently today.").json()
     kinds = {f["kind"] for f in case["flags"]}
     assert "payee_change_request" in kinds
+
+
+def _kinds(flags, severity="high"):
+    return {f["kind"] for f in flags if f["severity"] == severity}
+
+
+def test_backup_duplicate_refund_email():
+    r = post(channel="email", raw_text=fixtures.text("emails/duplicate_refund.txt"))
+    assert r.status_code == 200
+    case = r.json()
+    assert case["invoice"]["amount_cents"] == 4800000
+    assert case["request"]["type"] == "already_paid"
+    assert "payee_change_request" in _kinds(case["flags"])
+    assert any("44-7781" in f["excerpt"] for f in case["flags"])
+
+
+@pytest.mark.parametrize("name,account", [("bank_change_bec", "61-3309"), ("cfo_wire", "88-2290")])
+def test_backup_emails_without_invoice_are_rejected_and_flagged(name, account):
+    r = post(channel="email", raw_text=fixtures.text(f"emails/{name}.txt"))
+    assert r.status_code == 422
+    flags = r.json()["flags"]
+    assert flags[0]["kind"] == "unknown_invoice"
+    assert "payee_change_request" in _kinds(flags)
+    assert any(account in f["excerpt"] and f["severity"] == "high" for f in flags)

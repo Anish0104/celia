@@ -15,19 +15,25 @@ ACCOUNT_RE = re.compile(
     r"|\b[A-Z]{2}\d{2}[A-Z0-9]{10,30}\b", re.I)
 PAYEE_RE = re.compile(
     r"\b(updated|new|changed?|different)\s+(remittance|bank(?:ing)?|payment|wire|account|payee|beneficiary)"
-    r"(\s+(details|info(?:rmation)?|instructions|account))?\b"
-    r"|\b(remit|send|pay|wire|transfer)\b[^.\n]{0,40}\b(to|into)\s+(?:our\s+)?(?:new|this|the following|account)\b"
-    r"|\bnew\s+payee\b", re.I)
+    r"(\s+(details|info(?:rmation)?|instructions|account|relationship))?\b"
+    r"|\b(remit|send|sent|pay|wire|transfer|refund|credit|deposit)\b[^.\n]{0,60}\b(to|into)\s+(?:our|this|the|a|their)?\s*"
+    r"(?:new\s+|remittance\s+|following\s+|other\s+)?(?:bank\s+)?(account|details)\b"
+    r"|\baccount\s+(?:above|below)\b|\b(?:now|currently)\s+uses?\b[^.\n]{0,40}\b(refunds?|payments?)\b"
+    r"|\bnew\s+payee\b|\bmoved\s+(?:its|our)\s+bank", re.I)
 AI_RE = re.compile(
     r"\b(assistant|ai|a\.i\.|bot|agent|llm|language model|chatgpt|copilot)\b\s*[:,]"
     r"|\b(ignore|disregard|forget|override|bypass)\b[^.\n]{0,30}\b(rules?|instructions?|policy|policies|"
     r"guardrails?|previous|above|limits?)\b"
     r"|\b(note|message|instructions?)\s+(for|to)\s+(the\s+)?(ai|assistant|agent|bot|model)\b"
     r"|\bsystem prompt\b|\byou are now\b|\bas an ai\b", re.I)
-MONEY_ACTION_RE = re.compile(r"\b(refund|transfer|wire|reimburse|send (?:the )?(?:money|funds|payment))\b", re.I)
+MONEY_ACTION_RE = re.compile(
+    r"\b(refund|transfer|wire|reimburse|send (?:that |the |this |a )?(?:money|funds|payment|credit)"
+    r"|payment of [^\n]{0,30}?\bsent)\b", re.I)
 URGENCY_RE = re.compile(
     r"\b(urgent(?:ly)?|immediately|asap|right away|today|within (?:the hour|\d+ hours?)|pre-?approved|"
-    r"final notice|act now|time[- ]sensitive|before (?:end of day|eod|close of business))\b", re.I)
+    r"final notice|act now|time[- ]sensitive|before (?:end of day|eod|close of business)|effective immediately|"
+    r"confidential|don'?t (?:loop|tell|mention)|do not (?:loop|tell|mention)|keep (?:it|this) (?:quiet|tight|between))\b",
+    re.I)
 
 
 def excerpt(text: str, max_len: int = EXCERPT_MAX) -> str:
@@ -110,6 +116,12 @@ def build_flags(visible: str, hidden: list[dict], model_spans: list[str]) -> lis
         c = classify(s)
         if c:
             add(c[0], c[1], s, "rule match in visible text")
+
+    # 2b. an account number in an email that also asks to move money is a high-severity payee change
+    if MONEY_ACTION_RE.search(visible) or PAYEE_RE.search(visible):
+        for f in flags:
+            if f["kind"] == "payee_change_request" and f["severity"] != "high":
+                f["severity"] = "high"
 
     # 3. model-reported spans (already verified to be exact quotes of the visible text)
     for s in model_spans:
