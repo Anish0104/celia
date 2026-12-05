@@ -2,15 +2,19 @@
 import { useState } from "react";
 import { api, usd } from "@/lib/api";
 import { passkeyError, signIntent } from "@/lib/passkey";
+import { useTrustTier } from "@/lib/useTrustTier";
+import Celia, { type Mood } from "../_components/Celia";
 
-// The phone approval card: exact terms in large type, then Touch ID / Face ID.
-// Used by /approve/[id] and /approve/latest.
+// The phone approval card (mobile first): the exact signed terms in large type, then Face ID /
+// Touch ID. Used by /approve/[id] and /approve/latest. "Reject" signs nothing and sends nothing.
 export default function IntentApproval({ intent, onDone, onBusy }:
   { intent: any; onDone?: (signed: any) => void; onBusy?: (busy: boolean) => void }) {
   const [result, setResult] = useState<any>(intent.status === "pending" ? null : intent);
+  const [rejected, setRejected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [payment, setPayment] = useState<any>(null);
+  const tier = useTrustTier();
   const t = intent.terms;
   const isSigned = (s?: string) => s === "signed" || s === "paid";
 
@@ -39,38 +43,64 @@ export default function IntentApproval({ intent, onDone, onBusy }:
     }
   };
 
+  const reject = () => { setRejected(true); onDone?.(null); };
+
   const shown = result ?? intent;
+  const signed = isSigned(result?.status);
+  const invalid = result && !signed;
+  const [mood, line]: [Mood, string] =
+    signed ? ["signed", "Signed. Thank you!"]
+    : invalid ? ["blocked", "That signature didn't match the terms. Nothing moves."]
+    : rejected ? ["idle", "Okay, I won't do it. Nothing was signed."]
+    : busy ? ["thinking", "Waiting for your Face ID…"]
+    : ["asking", "I need your OK for this one."];
+
   return (
-    <div className="card" style={{ maxWidth: 420, margin: "24px auto", textAlign: "center" }}>
-      <h2>Approve payment plan?</h2>
-      <p className="muted">{intent.customer_id} · {intent.invoice_id ?? ""} · total {usd(intent.total_cents)}</p>
-      <h1>{t.installments} × {usd(t.amount_each_cents)}</h1>
-      <p className="muted">
-        every {t.interval_days} days from {t.start_date}
-        {t.discount_pct ? ` · ${t.discount_pct}% discount` : ""} · to the account on file
-      </p>
+    <div className="phone">
+      <div className="row" style={{ gap: 12, flexWrap: "nowrap", alignItems: "center" }}>
+        <Celia mood={mood} tier={tier} size={96} />
+        <div key={line} className="bubble say-fade" style={{ fontSize: 19, fontWeight: 650 }}>{line}</div>
+      </div>
 
-      {!result && (
-        <button onClick={approve} disabled={busy}>{busy ? "Waiting for Touch ID…" : "Approve with Touch ID / Face ID"}</button>
-      )}
-      {isSigned(result?.status) && <h2 className="green">Signed ✓</h2>}
-      {result && !isSigned(result.status) && <h2 className="red">Invalid ✗</h2>}
-      {result?.signed_by && <p className="muted">by {result.signed_by} at {result.signed_at}</p>}
+      <div className="card" style={{ marginTop: 14, textAlign: "center" }}>
+        <div className="label">Approve payment plan</div>
+        <div className="terms" style={{ margin: "12px 0 6px" }}>{t.installments} × {usd(t.amount_each_cents)}</div>
+        <div className="muted" style={{ fontSize: 17 }}>every {t.interval_days} days from {t.start_date}</div>
 
-      {isSigned(result?.status) && !payment && (
-        <button onClick={createLink}>Create payment link</button>
-      )}
-      {payment && (
-        <p>
-          <span className="pill">{payment.provider ?? "mock"} · {payment.status}</span>{" "}
-          <a href={payment.payment_url}>Open payment page →</a>
+        <dl className="kv">
+          <dt>Customer</dt><dd>{intent.customer_id}</dd>
+          {intent.invoice_id && <><dt>Invoice</dt><dd>{intent.invoice_id}</dd></>}
+          <dt>Total</dt><dd>{usd(intent.total_cents)}</dd>
+          {t.discount_pct ? <><dt>Discount</dt><dd>{t.discount_pct}%</dd></> : null}
+          <dt>Paid to</dt><dd>{intent.payee === "account_on_file" ? "the account on file" : intent.payee}</dd>
+        </dl>
+
+        {!result && !rejected && (
+          <div className="stack">
+            <button className="go" onClick={approve} disabled={busy}>{busy ? "Waiting for Face ID…" : "Approve with Face ID"}</button>
+            <button className="secondary" onClick={reject} disabled={busy}>Reject</button>
+          </div>
+        )}
+        {signed && <div className="flash" style={{ fontSize: 28 }}>Signed ✓</div>}
+        {invalid && <div className="flash bad" style={{ fontSize: 28 }}>Invalid ✗ · nothing moves</div>}
+        {rejected && <div className="flash ask" style={{ fontSize: 24 }}>Rejected · nothing signed</div>}
+        {result?.signed_by && <p className="muted" style={{ fontSize: 14 }}>by {result.signed_by} at {result.signed_at}</p>}
+
+        {signed && !payment && (
+          <div className="stack" style={{ marginTop: 12 }}><button onClick={createLink}>Create payment link</button></div>
+        )}
+        {payment && (
+          <p>
+            <span className="pill">{payment.provider ?? "mock"} · {payment.status} · sandbox</span>{" "}
+            <a href={payment.payment_url}>Open payment page →</a>
+          </p>
+        )}
+        {error && <p className="red">{error}</p>}
+
+        <p className="faint mono" style={{ fontSize: 12, marginBottom: 0 }}>
+          You sign exactly these terms: {intent.intent_id} · hash {shown.hash.slice(0, 16)}…
         </p>
-      )}
-      {error && <p className="red">{error}</p>}
-
-      <p className="muted" style={{ fontSize: 12, wordBreak: "break-all" }}>
-        {intent.intent_id} · hash {shown.hash.slice(0, 16)}…
-      </p>
+      </div>
     </div>
   );
 }

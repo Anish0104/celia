@@ -9,7 +9,7 @@ export default function Approve({ params }: { params: Promise<{ id: string }> })
   const [intent, setIntent] = useState<any>(null);
   const [error, setError] = useState("");
   useEffect(() => { api(`/intents/${id}`).then(setIntent).catch((e) => setError(String(e?.message || e))); }, [id]);
-  if (error) return <p className="red">{error}</p>;
-  if (!intent) return <p className="muted">Loading…</p>;
+  if (error) return <div className="phone"><p className="red">{error}</p></div>;
+  if (!intent) return <div className="phone"><p className="muted">Loading…</p></div>;
   return <IntentApproval intent={intent} />;
 }

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, usd } from "@/lib/api";
+import Celia, { type Mood } from "../_components/Celia";
 import CalibrationChart from "./CalibrationChart";
 import LimitChart, { EVENT_STYLE } from "./LimitChart";
 
@@ -23,6 +24,7 @@ export default function TrustReplay() {
   const [seeded, setSeeded] = useState<any>(null);           // live Trust from the seed (pending promotion)
   const [pauseAt, setPauseAt] = useState(-1);                // step index where the live seed stopped
   const [seedNote, setSeedNote] = useState("");
+  const [thanked, setThanked] = useState(false);              // the live approve succeeded
   const [answer, setAnswer] = useState<string>("");
   const [miss, setMiss] = useState<number | null>(null);     // step index of the first big miss
   const [table, setTable] = useState(false);
@@ -69,7 +71,7 @@ export default function TrustReplay() {
   };
 
   const restart = async () => {
-    iRef.current = -1; setI(-1); setAsk(null); setAnswer(""); setMiss(null); asked.current = false;
+    iRef.current = -1; setI(-1); setAsk(null); setAnswer(""); setMiss(null); asked.current = false; setThanked(false);
     await seedLive();
     setPlaying(true);
   };
@@ -79,6 +81,7 @@ export default function TrustReplay() {
       try {
         const t = await api("/trust/promotion/approve", { method: "POST", body: {} });
         setAnswer(`Approved. Live trust is now tier ${t.tier}, ceiling ${t.ceiling_cents != null ? usd(t.ceiling_cents) : "updated"}.`);
+        setThanked(true);
         setSeeded(null);
       } catch (e: any) {
         setAnswer(e instanceof ApiError && (e.status === 409 || e.status === 422)
@@ -107,6 +110,19 @@ export default function TrustReplay() {
     : rec ? { proposed: rec.proposed_ceiling_cents, before: rec.ceiling_before_cents, from: rec.to_tier - 1, to: rec.to_tier } : null;
   const missStep = miss != null ? steps[miss] : null;
   const missBefore = miss != null && miss > 0 ? steps[miss - 1].limit_cents : null;
+  const missRecent = miss != null && i - miss < 30;
+
+  // Celia: her sprout follows the replay's tier; a leaf falls at the big miss; she asks the question.
+  const [mood, line, sub]: [Mood, string, string] =
+    ask != null && promo ? ["asking", `May I handle up to ${usd(promo.proposed)}?`,
+      `My forecasts have been right often enough: tier ${promo.from} → ${promo.to}, ceiling ${usd(promo.before)} → ${usd(promo.proposed)}.`
+      + (live ? " (Live trust request, seeded from the replay.)" : " (From the recorded replay.)")]
+    : missRecent && missStep ? ["idle", "I got one wrong, so my limit is halved.",
+      `${missStep.p_on_time != null ? `Forecast p(on time) ${missStep.p_on_time}, paid late · ` : ""}${missBefore != null ? usd(missBefore) : "?"} → ${usd(missStep.limit_cents)}`]
+    : done ? ["idle", "Trust is earned from being right about reality.", "Not from agreeing with us."]
+    : thanked && answer ? ["signed", "Thank you. I'll keep earning it.", answer]
+    : cur ? ["idle", `My limit: ${usd(cur.limit_cents)}`, `${cur.t} · step ${i + 1} of ${n}${cur.tier != null ? ` · tier ${cur.tier}` : ""}`]
+    : ["idle", "Watch me earn trust by being right.", "A fast-forward replay on held-out invoices."];
 
   return (
     <div className="dash" style={{ marginTop: 12 }}>
@@ -128,23 +144,27 @@ export default function TrustReplay() {
         </div>
       </div>
 
-      {ask != null && promo && (
-        <div className="card" style={{ margin: "14px 0", borderColor: "var(--green)" }}>
-          <h2>May I handle up to {usd(promo.proposed)}?</h2>
-          <p className="muted">My forecasts have been right often enough: tier {promo.from} → {promo.to}, ceiling {usd(promo.before)} → {usd(promo.proposed)}.
-            {live ? " (Live trust request, seeded from the replay.)" : " (From the recorded replay.)"}</p>
-          <div className="row"><button onClick={() => respond(true)}>Yes</button>
-            <button className="secondary" onClick={() => respond(false)}>No</button></div>
+      <div className="card hero" style={{ margin: "16px 0", borderColor: ask != null ? "rgba(242,184,75,.5)" : undefined }} aria-live="polite">
+        <Celia mood={mood} tier={cur?.tier ?? (seeded?.tier ?? 0)} size={150} dropLeaf={missRecent} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div key={line} className="say say-fade">{line}</div>
+          <div className="sub">{sub}</div>
+          {ask != null && promo && (
+            <div className="row" style={{ marginTop: 14 }}>
+              <button className="go" onClick={() => respond(true)}>Yes</button>
+              <button className="secondary" onClick={() => respond(false)}>No</button>
+            </div>
+          )}
         </div>
-      )}
+      </div>
       {seedNote && <p className="amber" style={{ fontSize: 15 }}>{seedNote}</p>}
-      {answer && <p className="muted" style={{ fontSize: 16 }}>{answer}</p>}
+      {answer && !thanked && <p className="muted" style={{ fontSize: 16 }}>{answer}</p>}
 
       {missStep && (
         <div className="flash bad" style={{ margin: "14px 0", fontSize: 26 }}>
           Big miss: forecast was wrong, my limit is halved
           <div style={{ fontSize: 18, fontWeight: 500, marginTop: 6 }}>
-            Forecast p(on time) {missStep.p_on_time}, paid late · limit {missBefore != null ? usd(missBefore) : "?"} → {usd(missStep.limit_cents)}
+            {missStep.p_on_time != null && <>Forecast p(on time) {missStep.p_on_time}, paid late · </>}limit {missBefore != null ? usd(missBefore) : "?"} → {usd(missStep.limit_cents)}
           </div>
         </div>
       )}
@@ -155,7 +175,7 @@ export default function TrustReplay() {
             <div>
               <div className="label">Earned limit</div>
               <div className="big" style={{ fontSize: 56 }}>{cur ? usd(cur.limit_cents) : "—"}</div>
-              <div className="muted" style={{ fontSize: 15 }}>{cur ? `${cur.t} · step ${i + 1} of ${n} · tier ${cur.tier}` : `${n} steps`}</div>
+              <div className="muted" style={{ fontSize: 15 }}>{cur ? `${cur.t} · step ${i + 1} of ${n}${cur.tier != null ? ` · tier ${cur.tier}` : ""}` : `${n} steps`}</div>
             </div>
             <div className="row" style={{ fontSize: 14 }}>
               {Object.entries(EVENT_STYLE).map(([k, s]) => (
@@ -194,7 +214,7 @@ export default function TrustReplay() {
       </div>
 
       {done && (
-        <p style={{ fontSize: 30, fontWeight: 700, textAlign: "center", margin: "28px 0" }}>
+        <p style={{ fontSize: 30, fontWeight: 750, textAlign: "center", margin: "32px 0", letterSpacing: "-0.02em" }}>
           Trust is earned from being right about reality, not from agreeing with us.
         </p>
       )}

@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { useTrustTier } from "@/lib/useTrustTier";
+import Celia from "../_components/Celia";
 import { Pill } from "../_components/labels";
 import IdeaBars from "./IdeaBars";
 import River, { SERIES } from "./River";
@@ -19,6 +21,7 @@ export default function Futures() {
   const slots = useRef<Record<string, string>>({}); // idea_id -> color, fixed on first sight
   const seq = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const tier = useTrustTier();
 
   const colorOf = useCallback((id: string) => {
     if (!slots.current[id]) slots.current[id] = SERIES[Object.keys(slots.current).length % SERIES.length];
@@ -78,7 +81,12 @@ export default function Futures() {
             {decision.futures_preview ? " · showing up to 50 sample paths per idea" : ""}
           </p>
         </div>
-        {busy && <span className="muted">re-running…</span>}
+        <div className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
+          <span className="muted" style={{ fontSize: 16, textAlign: "right" }}>
+            {busy ? "Re-running the futures…" : decision.abstain ? "I'm not sure." : winner ? `I'd pick: ${winner.label}` : ""}
+          </span>
+          <Celia mood={busy ? "thinking" : decision.abstain ? "asking" : "idle"} tier={tier} size={96} />
+        </div>
       </div>
       {error && <p className="red">{error}</p>}
 
@@ -110,7 +118,7 @@ export default function Futures() {
       </div>
 
       {decision.abstain ? (
-        <div className="flash bad" style={{ marginTop: 16, color: "var(--amber)", borderColor: "var(--amber)", background: "rgba(245,184,65,.1)" }}>
+        <div className="flash ask" style={{ marginTop: 16 }}>
           Now I&apos;m not sure. You decide.
           {decision.abstain_reason && <div style={{ fontSize: 18, fontWeight: 500, marginTop: 6 }}>{decision.abstain_reason}</div>}
         </div>
