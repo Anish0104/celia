@@ -105,3 +105,31 @@ def test_live_preferences_can_flip_a_tie():
                                           "chosen": "idea_disc10", "rejected": ["idea_plan3"],
                                           "approver": "judge-1", "ts": "2026-12-05T15:10:00Z"})
     assert api.rerank(ideas, case)[0]["idea_id"] == "idea_disc10"
+
+
+def test_demo_reset_clears_state_and_seeds(tmp_path):
+    case = client.post("/cases", json={"channel": "email", "raw_text": ATTACK}).json()
+    client.post("/outcomes", json=outcome_body(case["case_id"]))
+    client.post("/preferences", json={"decision_id": "d", "shown": ["idea_plan3", "idea_disc10"],
+                                      "chosen": "idea_disc10", "rejected": ["idea_plan3"],
+                                      "approver": "judge-1", "ts": "2026-12-05T15:10:00Z"})
+    r = client.post("/demo/juvana/reset", json={})
+    assert r.status_code == 200
+    body = r.json()
+    assert {"cases.json", "outcomes.jsonl", "preferences.jsonl"} <= set(body["cleared"])
+    assert body["trust"]["limit_cents"] == 500000
+    assert client.get(f"/cases/{case['case_id']}").status_code == 404
+    # the same invoice opens as case_4471 again, so the demo script's ids stay stable
+    assert client.post("/cases", json={"channel": "invoice", "invoice_id": "INV-4471"}).json()["case_id"] == "case_4471"
+    # seeded preferences still reorder the tie
+    assert api.rerank(tied_ideas(), fixtures.load("case"))[0]["idea_id"] == "idea_plan3"
+
+
+def test_demo_reset_with_seed():
+    from server.backtest.model import DATA
+    if not (DATA / "backtest.json").exists():
+        pytest.skip("no replay available")
+    t = client.post("/demo/juvana/reset", json={"replay_steps": 10}).json()["trust"]
+    assert abs(t["limit_cents"] - 2_000_000) <= 100_000
+    t = client.post("/demo/juvana/reset", json={"replay_steps": 17, "stop_at_pending_promotion": True}).json()["trust"]
+    assert t["pending_promotion"]["proposed_ceiling_cents"] == 4_000_000

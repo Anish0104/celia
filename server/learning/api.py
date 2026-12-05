@@ -183,3 +183,38 @@ def explain_rerank(ideas: list, case: dict) -> dict:
     return {"bucket": b, "scores": {i.get("idea_id"): round(P.score(w, i, b), 4) for i in ideas},
             "n_pairs": len(_all_pairs()), "seed_pairs": len(P.SEED)}
 
+
+
+# ---------- demo reset
+def demo_reset(replay_steps: int | None = None, stop_at_pending_promotion: bool = False) -> dict:
+    """One call before a rehearsal or the live demo: clear Juvana's runtime state, then set trust.
+
+    Clears: stored cases + raw emails, scored outcomes, live preferences, the rerank idea cache.
+    Keeps:  the 4 scripted seed preferences (in code), the dataset, the backtest cache.
+    Trust:  re-seeded from the replay if replay_steps is given, else fresh ($5,000).
+    The ledger is never touched (it is append-only and owned by the ledger module).
+    """
+    import shutil
+    from server.reader.util import state_dir
+    d = state_dir()
+    cleared = []
+    for name in ("cases.json", OUTCOMES_FILE, PREFS_FILE, IDEA_CACHE):
+        if (d / name).exists():
+            (d / name).unlink()
+            cleared.append(name)
+    if (d / "raw").exists():
+        shutil.rmtree(d / "raw")
+        cleared.append("raw/")
+
+    from server.trust import api as trust_api
+    if mocked("trust"):
+        trust = fixtures.load("trust")
+    elif replay_steps is None:
+        trust = trust_api.reset()
+    else:
+        trust = trust_api.seed(replay_steps, stop_at_pending_promotion)
+    log("trust_changed", None, ACTOR, {"event": "demo_reset", "cleared": cleared,
+                                       "replay_steps": replay_steps,
+                                       "stop_at_pending_promotion": stop_at_pending_promotion,
+                                       "limit_after_cents": trust["limit_cents"]})
+    return {"ok": True, "cleared": cleared, "trust": trust}
