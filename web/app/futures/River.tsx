@@ -90,12 +90,12 @@ export default function River({ decision, colorOf }: { decision: any; colorOf: (
         </defs>
         {yTicks.map((v) => (
           <g key={v}>
-            <line x1={M.l} x2={M.l + PW} y1={y(v)} y2={y(v)} stroke="#2a2f38" strokeWidth={1} />
-            <text x={M.l - 10} y={y(v) + 5} textAnchor="end" fontSize={15} fill="#9aa1ab">{kUsd(v)}</text>
+            <line x1={M.l} x2={M.l + PW} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeWidth={1} />
+            <text x={M.l - 10} y={y(v) + 5} textAnchor="end" fontSize={15} fill="var(--muted)">{kUsd(v)}</text>
           </g>
         ))}
         {xTicks.map((d) => (
-          <text key={d} x={x(d)} y={H - 12} textAnchor="middle" fontSize={15} fill="#9aa1ab">day {d}</text>
+          <text key={d} x={x(d)} y={H - 12} textAnchor="middle" fontSize={15} fill="var(--muted)">day {d}</text>
         ))}
         <g clipPath="url(#reveal)">
           {ideas.map((i) => {
@@ -116,13 +116,13 @@ export default function River({ decision, colorOf }: { decision: any; colorOf: (
         {t > 0.98 && labels.map(({ i, y: ly }) => (
           <g key={i.idea_id}>
             <circle cx={M.l + PW + 14} cy={ly - 5} r={5} fill={color(i)} />
-            <text x={M.l + PW + 24} y={ly} fontSize={16} fill={i.policy?.allowed === false ? "#9aa1ab" : "#eceef1"}>
+            <text x={M.l + PW + 24} y={ly} fontSize={16} fill={i.policy?.allowed === false ? "var(--muted)" : "var(--text)"}>
               {i.label.length > 24 ? `${i.label.slice(0, 23)}…` : i.label}{i.policy?.allowed === false ? " ⛔" : ""}
             </text>
           </g>
         ))}
         {hoverDay != null && (
-          <line x1={x(hoverDay)} x2={x(hoverDay)} y1={M.t} y2={M.t + PH} stroke="#9aa1ab" strokeWidth={1} />
+          <line x1={x(hoverDay)} x2={x(hoverDay)} y1={M.t} y2={M.t + PH} stroke="var(--muted)" strokeWidth={1} />
         )}
       </svg>
       {hoverDay != null && (
