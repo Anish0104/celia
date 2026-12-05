@@ -1,10 +1,10 @@
 "use client";
 import { useId } from "react";
-import { GLOW, RING, TINT, celiaLabel, type Mood } from "@/lib/celia";
+import { BRAND, GLOW, TINT, celiaLabel, type Mood } from "@/lib/celia";
 
-// Celia in 2D: the same character as the 3D one (pearl blob, oval eyes, mouth, trust rings), for
+// Celia in 2D: the same character as the 3D one (pearl blob, oval eyes, small mouth), for
 // prefers-reduced-motion, no WebGL, and while the 3D version loads. Original artwork.
-const INK = "#1d1d1f";
+const INK = "#141418";
 
 export default function CeliaSVG({ mood = "idle", tier = 0, size = 160, dark = false, still = false }: {
   mood?: Mood; tier?: number; size?: number; dark?: boolean; still?: boolean;
@@ -18,57 +18,66 @@ export default function CeliaSVG({ mood = "idle", tier = 0, size = 160, dark = f
     <svg viewBox="0 0 240 240" width={size} height={size} role="img" aria-label={celiaLabel(mood, t)}
       className={`c2d ${still ? "" : "c2d-live"} c2d-${mood}`} style={{ overflow: "visible", display: "block" }}>
       <defs>
-        <radialGradient id={`b${id}`} cx="38%" cy="30%" r="78%">
+        <radialGradient id={`b${id}`} cx="36%" cy="28%" r="80%">
           <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="55%" stopColor={TINT[mood]} />
-          <stop offset="100%" stopColor={dark ? "#bdbac4" : "#dcd8d2"} />
+          <stop offset="60%" stopColor={TINT[mood]} />
+          <stop offset="100%" stopColor={dark ? "#d4cfe6" : "#e4e1ef"} />
         </radialGradient>
         <radialGradient id={`g${id}`}>
-          <stop offset="0%" stopColor={GLOW[mood]} stopOpacity={dark ? 0.55 : 0.28} />
+          <stop offset="0%" stopColor={GLOW[mood]} stopOpacity={dark ? 0.5 : 0.25} />
           <stop offset="100%" stopColor={GLOW[mood]} stopOpacity="0" />
         </radialGradient>
-        <linearGradient id={`i${id}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#ffd6f0" stopOpacity="0.5" />
-          <stop offset="50%" stopColor="#d6ecff" stopOpacity="0.4" />
-          <stop offset="100%" stopColor="#e3ffe9" stopOpacity="0.45" />
+        <linearGradient id={`r${id}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#C9B8FF" stopOpacity="0" />
+          <stop offset="70%" stopColor="#C9B8FF" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="#9DB4F5" stopOpacity="0.6" />
         </linearGradient>
+        <linearGradient id={`br${id}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="50%" stopColor={BRAND[0]} /><stop offset="80%" stopColor={BRAND[1]} /><stop offset="100%" stopColor={BRAND[2]} />
+        </linearGradient>
+        <radialGradient id={`s${id}`}>
+          <stop offset="0%" stopColor="#281e5a" stopOpacity={dark ? 0.5 : 0.22} />
+          <stop offset="100%" stopColor="#281e5a" stopOpacity="0" />
+        </radialGradient>
       </defs>
 
       <circle cx="120" cy="130" r="112" fill={`url(#g${id})`} />
-      {[0, 1, 2].map((k) => (
-        <ellipse key={k} cx="120" cy="130" rx={96 + k * 12} ry={26 + k * 5} fill="none" stroke={RING}
-          strokeWidth="2" opacity={k < t ? 0.75 : 0} transform={`rotate(${-14 + k * 14} 120 130)`}
-          className="c2d-ring" style={{ transition: "opacity .5s" }} />
-      ))}
-      <ellipse cx="120" cy="214" rx="54" ry="7" fill="#000" opacity={dark ? 0.35 : 0.1} />
+      <ellipse cx="120" cy="212" rx="62" ry="10" fill={`url(#s${id})`} />
 
       <g className="c2d-body" transform={lean}>
         <g transform={squash}>
           <ellipse cx="120" cy="132" rx="74" ry="64" fill={`url(#b${id})`} />
-          {!dark && <ellipse cx="120" cy="132" rx="74" ry="64" fill={`url(#i${id})`} />}
-          <ellipse cx="96" cy="100" rx="24" ry="11" fill="#fff" opacity="0.75" transform="rotate(-20 96 100)" />
-          <ellipse cx="80" cy="150" rx="9" ry="5" fill="#f4a9a8" opacity="0.45" />
-          <ellipse cx="160" cy="150" rx="9" ry="5" fill="#f4a9a8" opacity="0.45" />
+          <ellipse cx="120" cy="132" rx="74" ry="64" fill={`url(#r${id})`} />
+          <ellipse cx="94" cy="98" rx="24" ry="11" fill="#fff" opacity="0.85" transform="rotate(-20 94 98)" />
+          <ellipse cx="80" cy="150" rx="9" ry="5" fill="#f4a9a8" opacity="0.4" />
+          <ellipse cx="160" cy="150" rx="9" ry="5" fill="#f4a9a8" opacity="0.4" />
           <Eyes mood={mood} />
           <Mouth mood={mood} />
         </g>
       </g>
 
       {mood === "thinking" && (
-        <g className="c2d-orbit" fill={GLOW.thinking}>
+        <g className="c2d-orbit" fill={BRAND[1]}>
           <circle cx="120" cy="52" r="5" /><circle cx="186" cy="88" r="4" /><circle cx="54" cy="88" r="4" />
+        </g>
+      )}
+      {mood === "asking" && (
+        <g transform="translate(176 44)">
+          <circle r="20" fill={`url(#br${id})`} />
+          <path d="M-12 14 L-18 26 L-2 18 Z" fill={BRAND[1]} />
+          <text y="8" textAnchor="middle" fontSize="24" fontWeight="700" fill="#fff" fontFamily="sans-serif">?</text>
         </g>
       )}
       {mood === "blocked" && (
         <g>
-          <circle cx="120" cy="132" r="96" fill="#ffffff" fillOpacity={dark ? 0.06 : 0.25} stroke="#ff6961" strokeOpacity="0.55" strokeWidth="3" />
-          <path d="M60 92 A80 80 0 0 1 120 52" stroke="#fff" strokeOpacity="0.8" strokeWidth="4" fill="none" strokeLinecap="round" />
+          <circle cx="120" cy="132" r="96" fill="#EDE7FF" fillOpacity={dark ? 0.08 : 0.3} stroke="#B9A8FF" strokeOpacity="0.8" strokeWidth="3" />
+          <path d="M60 92 A80 80 0 0 1 120 52" stroke="#fff" strokeOpacity="0.85" strokeWidth="4" fill="none" strokeLinecap="round" />
         </g>
       )}
       {mood === "signed" && (
-        <g fill={GLOW.signed} className="c2d-spark">
-          {[0, 60, 120, 180, 240, 300].map((a) => (
-            <path key={a} transform={`rotate(${a} 120 130)`} d="M120 20 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z" />
+        <g className="c2d-spark">
+          {[0, 60, 120, 180, 240, 300].map((a, k) => (
+            <path key={a} fill={BRAND[k % 3]} transform={`rotate(${a} 120 130)`} d="M120 20 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z" />
           ))}
         </g>
       )}
@@ -95,18 +104,15 @@ function Eyes({ mood }: { mood: Mood }) {
           {mood !== "sleepy" && <ellipse cx={cx - 3} cy={cy - ry / 2.4} rx="3" ry="3.6" fill="#fff" />}
         </g>
       ))}
-      {mood === "blocked" && (
-        <g stroke={INK} strokeWidth="4" strokeLinecap="round"><path d="M86 98 L108 104" /><path d="M154 98 L132 104" /></g>
-      )}
     </g>
   );
 }
 
 function Mouth({ mood }: { mood: Mood }) {
-  const d = mood === "blocked" ? "M110 156 L130 156"
-    : mood === "signed" ? "M106 150 Q120 166 134 150"
-    : mood === "asking" ? "M114 154 Q120 160 126 154"
-    : mood === "sleepy" ? "M114 154 Q120 157 126 154"
-    : "M110 152 Q120 160 130 152";
-  return <path d={d} fill="none" stroke={INK} strokeWidth="3.4" strokeLinecap="round" />;
+  const d = mood === "blocked" ? "M113 154 L127 154"
+    : mood === "signed" ? "M110 150 Q120 161 130 150"
+    : mood === "asking" ? "M116 153 Q120 157 124 153"
+    : mood === "sleepy" ? "M115 153 Q120 155 125 153"
+    : "M113 151 Q120 157 127 151";
+  return <path d={d} fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />;
 }

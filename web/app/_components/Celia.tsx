@@ -68,7 +68,7 @@ export default function Celia({ mood = "idle", tier, size = "medium", className 
       </div>
       {want3D && (
         <div style={{ position: "absolute", inset: 0, opacity: ready ? 1 : 0, transition: "opacity .5s ease" }}>
-          <Celia3D mood={mood} tier={t} dark={theme === "dark"} size={px} onReady={() => setReady(true)}
+          <Celia3D mood={mood} dark={theme === "dark"} size={px} onReady={() => setReady(true)}
             onLost={() => { setReady(false); setWant3D(false); }} />
         </div>
       )}
