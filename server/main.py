@@ -19,8 +19,11 @@ from server.attack_eval.router import router as attack_eval_router
 
 app = FastAPI(title="Moneyverse", version="0.1.0")
 
-origins = {"http://localhost:3000", os.getenv("FRONTEND_ORIGIN", "http://localhost:3000")}
-app.add_middleware(CORSMiddleware, allow_origins=list(origins), allow_credentials=True,
+# FRONTEND_ORIGIN may be a comma-separated list (e.g. Vercel production + preview URLs).
+origins = {"http://localhost:3000"} | {
+    o.strip().rstrip("/") for o in os.getenv("FRONTEND_ORIGIN", "").split(",") if o.strip()
+}
+app.add_middleware(CORSMiddleware, allow_origins=sorted(origins), allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
 
 app.include_router(reader_router)
