@@ -16,7 +16,9 @@ class TamperIn(BaseModel):
     seq: int = 3
     field: str = "payload"
     value: object = {"note": "edited"}
-    as_user: str = "admin"  # "app": MongoDB refuses (append-only role); "admin": the hash chain catches it
+    # "both" (default): app attempt (blocked by MongoDB) then admin edit (caught by the chain)
+    # "app": only the app user's attempt; "admin": only the admin edit
+    as_user: str = "both"
 
 
 @router.get("/ledger")
@@ -28,6 +30,8 @@ def ledger(case_id: Optional[str] = None, limit: Optional[int] = None):
 def tamper(body: TamperIn):
     """Demo only: edit a stored event directly (bypassing the chain) and return the verify result."""
     try:
+        if body.as_user == "both":
+            return api.tamper_both(body.seq, body.field, body.value)
         return api.tamper(body.seq, body.field, body.value, body.as_user)
     except KeyError as e:
         raise HTTPException(404, str(e))

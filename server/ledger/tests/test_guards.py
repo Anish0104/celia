@@ -36,8 +36,8 @@ def test_app_user_tamper_is_refused_admin_tamper_is_caught(ledger):
     assert ledger.repair()["verify"]["ok"] is True  # repair goes through the admin user
 
 
-def test_default_tamper_still_uses_admin(ledger):
-    """The dashboard's tamper button sends {} and must still turn the chain red."""
+def test_default_tamper_shows_both_layers(ledger):
+    """The dashboard's tamper button sends {}: the app attempt is blocked, the admin edit is caught."""
     app, admin = _stores()
     _forbid(app)
     ledger.reset_store(app, admin)
@@ -46,6 +46,19 @@ def test_default_tamper_still_uses_admin(ledger):
     from server.main import app as fastapi_app
     r = TestClient(fastapi_app).post("/ledger/tamper", json={"seq": 3}).json()
     assert r["verify"]["first_bad_seq"] == 3
+    assert r["app_attempt"]["blocked"] is True and r["app_attempt"]["why"] == "not authorized (role)"
+    assert r["admin_edit"] == {"seq": 3, "field": "payload", "applied": True}
+    assert r["chain"]["ok"] is False and r["chain"]["broken_at"] == 3
+    assert ledger.repair()["verify"]["ok"] is True
+
+
+def test_tamper_without_admin_user_says_so(ledger):
+    from server.main import app as fastapi_app
+    for i in range(4):
+        ledger.log_event("case_read", "c", "reader", {"i": i})
+    r = TestClient(fastapi_app).post("/ledger/tamper", json={"seq": 2}).json()
+    assert r["app_attempt"]["blocked"] is False and "MONGODB_ADMIN_URI" in r["app_attempt"]["note"]
+    assert r["chain"]["broken_at"] == 2
 
 
 def test_probe_reports_refusals():

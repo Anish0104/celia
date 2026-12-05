@@ -359,6 +359,26 @@ def tamper(seq: int, field: str, value, as_user: str = "admin") -> dict:
             "refused": None}
 
 
+def tamper_both(seq: int, field: str, value) -> dict:
+    """The two-layer demo in one call. 1) The app's own user tries the edit: MongoDB blocks it.
+    2) The admin user forces it: the hash chain (and signed checkpoint) catches it."""
+    if mocked("ledger"):
+        return fixtures.load("ledger_tampered")
+    separate_admin = store().name == "mongodb" and admin_store() is not store()
+    if separate_admin:
+        a = tamper(seq, field, value, as_user="app")
+        ref = a.get("refused")
+        app_attempt = {"blocked": bool(ref), "why": (ref or {}).get("why"), "error": (ref or {}).get("error")}
+    else:
+        app_attempt = {"blocked": False, "why": None, "error": None,
+                       "note": "no separate admin user (MONGODB_ADMIN_URI): the append-only role is not in use"}
+    out = tamper(seq, field, value, as_user="admin")
+    v = out["verify"]
+    return {**out, "app_attempt": app_attempt,
+            "admin_edit": {"seq": seq, "field": field, "applied": out.get("tampered") is not None},
+            "chain": {"ok": v["ok"], "broken_at": v["first_bad_seq"], "reason": v.get("reason")}}
+
+
 def repair() -> dict:
     """DEMO ONLY: put back the events changed by tamper() so the next rehearsal starts green."""
     if mocked("ledger"):
