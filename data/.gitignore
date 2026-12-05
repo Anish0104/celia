@@ -1,0 +1,5 @@
+# Raw dataset stays local (license unclear). Rebuild the split with notebooks/data_split.py.
+*.xls
+*.xlsx
+# Runtime state
+trust_state.json
