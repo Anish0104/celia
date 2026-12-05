@@ -103,3 +103,21 @@ test("verify: an unsigned intent is waiting, not failed", () => {
   assert.equal((html.match(/class="check wait"/g) || []).length, 1);
   assert.equal((html.match(/class="check bad"/g) || []).length, 0);
 });
+
+test("approval card says what Celia chose, in plain terms", () => {
+  const i = { intent_id: "int_x", case_id: "case_4471", decision_id: "dec_x", idea_id: "idea_wait", customer_id: "C-0042",
+    customer_name: "Acme Corp", invoice_id: "INV-4471", payee: "account_on_file", status: "pending", hash: "h",
+    terms: { installments: 1, amount_each_cents: 4800000, interval_days: 30, start_date: "2027-01-04" }, total_cents: 4800000 } as any;
+  const m = buildApproval(i, { decision: { winner_id: "idea_wait", ideas: [{ idea_id: "idea_wait", label: "Wait 30 days" }] } });
+  assert.equal(m.sentence, "Approve “Wait 30 days” for Acme Corp? They pay $48,000 in full by Jan 4, 2027.");
+  const plan = { ...i, idea_id: "idea_plan3", terms: { installments: 3, amount_each_cents: 1600000, interval_days: 30, start_date: "2027-01-04" } };
+  assert.equal(buildApproval(plan, {}).sentence, "Let Acme Corp pay 3 × $16,000, every 30 days from Jan 4, 2027?");
+});
+
+test("receipt shows a repeated flag once", () => {
+  const v = fx("verify");
+  const email = v.steps.find((s: any) => s.step === "email");
+  email.flags = [email.flags[0], { ...email.flags[0] }];
+  const html = renderToStaticMarkup(<VerifyView v={v} />);
+  assert.equal((html.match(/class="block flag"/g) || []).length, 1);
+});

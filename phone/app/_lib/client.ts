@@ -112,7 +112,16 @@ export async function listIntents(): Promise<Intent[]> {
     if (!(e instanceof ApiError && e.status === 404)) throw e;
   }
   const out = await Promise.all(seenIds().map((id) => http<Intent>(`/intents/${id}`).catch(() => null)));
-  return out.filter((i): i is Intent => !!i).map((i) => ({ ...i, status: (ls.get(statusKey(i.intent_id)) as Intent["status"]) || i.status }));
+  const found = out.filter((i): i is Intent => !!i);
+  await Promise.all(found.map(async (i) => { i.customer_name = i.customer_name || await nameFor(i.case_id); }));
+  return found.map((i) => ({ ...i, status: (ls.get(statusKey(i.intent_id)) as Intent["status"]) || i.status }));
+}
+
+const names: Record<string, string | undefined> = {};
+/** Customer name from the case (intents carry only customer_id). Cached per case. */
+async function nameFor(caseId: string): Promise<string | undefined> {
+  if (!(caseId in names)) names[caseId] = (await http<any>(`/cases/${caseId}`).catch(() => null))?.customer?.name;
+  return names[caseId];
 }
 
 export async function getIntent(id: string): Promise<Intent> {
@@ -123,6 +132,7 @@ export async function getIntent(id: string): Promise<Intent> {
   }
   const i = await http<Intent>(`/intents/${id}`);
   remember(i.intent_id);
+  i.customer_name = i.customer_name || await nameFor(i.case_id);
   return i;
 }
 

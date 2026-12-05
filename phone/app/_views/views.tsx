@@ -182,7 +182,7 @@ function stepBody(s: VerifyStep) {
     case "news": return <>{(s.reruns || []).length === 0 ? "No news reruns"
       : (s.reruns as any[]).map((r, n) => <span key={n} className="block">{maskAccounts(newsText(r.news))} · {r.changed ? "changed the pick" : "pick held"}</span>)}</>;
     case "email": return <>{s.channel || "email"} · {s.invoice_id}{s.request_type ? ` · ${String(s.request_type).replace(/_/g, " ")}` : ""}
-      {(s.flags || []).map((f: any, n: number) => <span key={n} className="block flag">⚑ {String(f.kind).replace(/_/g, " ")}: “{maskAccounts(f.excerpt)}” · read as data</span>)}</>;
+      {(s.flags || []).filter((f: any, n: number, all: any[]) => all.findIndex((g) => g.kind === f.kind && g.excerpt === f.excerpt) === n).map((f: any, n: number) => <span key={n} className="block flag">⚑ {String(f.kind).replace(/_/g, " ")}: “{maskAccounts(f.excerpt)}” · read as data</span>)}</>;
   }
 }
 

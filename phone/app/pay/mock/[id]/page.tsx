@@ -13,7 +13,10 @@ export default function MockPay({ params }: { params: Promise<{ id: string }> })
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const [who, setWho] = useState<string | null>(null);
   useEffect(() => { api(`/intents/${id}`).then(setIntent).catch((e) => setError(String(e?.message || e))); }, [id]);
+  // intents carry customer_id only; the name is on the case
+  useEffect(() => { if (intent?.case_id) api(`/cases/${intent.case_id}`).then((c: any) => setWho(c?.customer?.name || null)).catch(() => {}); }, [intent?.case_id]);
 
   const settle = async () => {
     setBusy(true);
@@ -40,7 +43,7 @@ export default function MockPay({ params }: { params: Promise<{ id: string }> })
           <p style={{ marginTop: 0 }}><span className="pill">sandbox · no real money</span></p>
           <div className="label">Installment 1 of {t.installments}</div>
           <div className="terms" style={{ margin: "10px 0 8px" }}>{usd(t.amount_each_cents)}</div>
-          <p className="muted" style={{ marginTop: 0 }}>{intent.customer_id} · to the account on file</p>
+          <p className="muted" style={{ marginTop: 0 }}>{who || intent.customer_id} · to the account on file</p>
         </div>
 
         {!paid && <div className="stack"><button className="primary" onClick={settle} disabled={busy}>{busy ? "Settling…" : "Simulate payment received"}</button></div>}

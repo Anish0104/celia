@@ -11,9 +11,22 @@ export interface ApprovalModel {
 const KIND_VERB: Record<string, (i: Intent, who: string) => string> = {
   write_off: (i, who) => `Write off ${usd(i.total_cents)} owed by ${who}?`,
   discount: (i, who) => `Give ${who} a ${i.terms.discount_pct}% discount on ${usd(i.total_cents)}?`,
-  payment_plan: (i, who) =>
-    `Let ${who} pay ${usd(i.total_cents)} as ${i.terms.installments} × ${usd(Number(i.terms.amount_each_cents))}?`,
+  payment_plan: (i, who) => `Let ${who} pay ${planText(i)}?`,
 };
+
+const day = (iso?: string) => {
+  if (!iso) return "";
+  const d = new Date(`${iso}T12:00:00Z`);
+  return isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+};
+
+/** "$48,000 in full by Jan 4, 2027" or "3 × $16,000, every 30 days from Jan 4, 2027". */
+export function planText(i: Intent): string {
+  const t: any = i.terms || {};
+  const n = Number(t.installments || 1);
+  if (n <= 1) return `${usd(i.total_cents)} in full${t.start_date ? ` by ${day(t.start_date)}` : ""}`;
+  return `${n} × ${usd(Number(t.amount_each_cents))}${t.interval_days ? `, every ${t.interval_days} days` : ""}${t.start_date ? ` from ${day(t.start_date)}` : ""}`;
+}
 
 const CHIP_TITLE: Record<string, string> = {
   amount_mismatch: "Amount doesn't match", postdated: "Check is postdated",
@@ -51,9 +64,14 @@ export function buildApproval(intent: Intent, opts: { policy?: Intent["policy"];
 
   const d = opts.decision || {};
   const winner = (d.ideas || []).find((x: any) => x.idea_id === d.winner_id);
+  // The idea this request came from, by its name in the decision ("Wait 30 days"), so the ask says what Celia chose.
+  const idea = (d.ideas || []).find((x: any) => x.idea_id === intent.idea_id);
+  const terms = (KIND_VERB[kind] || KIND_VERB.payment_plan)(intent, who);
+  const sentence = idea?.label && kind === "payment_plan"
+    ? `Approve “${maskAccounts(idea.label)}” for ${who}? They pay ${planText(intent)}.` : terms;
   return {
     amountText: usd(intent.total_cents),
-    sentence: (KIND_VERB[kind] || KIND_VERB.payment_plan)(intent, who),
+    sentence,
     why, chips,
     recommendation: maskAccounts(d.recommendation || d.explanation || (winner ? `Celia recommends: ${winner.label}` : "")) || null,
     keyQuestion: d.key_question?.text ? maskAccounts(d.key_question.text) : null,
