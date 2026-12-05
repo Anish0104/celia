@@ -128,6 +128,7 @@ def no_gemini(monkeypatch):
         raise AssertionError("the policy proof must never call Gemini")
     monkeypatch.setattr(api, "_generate", boom)
     monkeypatch.setattr(api, "_genai", boom)
+    monkeypatch.setattr(api.ollama, "chat", boom)
 
 
 @pytest.mark.parametrize("name,account,cents", [

@@ -163,7 +163,7 @@ Types: `case_read`, `flag_raised`, `decision_made`, `policy_checked`, `human_ask
 | `POST /intents/{id}/pay` | ANISH | none | `{"payment_url","status"}` | `payment.json` |
 | `POST /context/enrich` | ANISH | `{"case"}` | Case with `context.news` (You.com) and `context.memory` (Cognee), plus `context.news_source` / `context.memory_source` (`you.com` / `cognee`, or `fixture` on fallback) | `case.json` |
 | `POST /twin` | ANISH | `{"raw_text"}` | TwinResult | `twin.json` |
-| `GET /twin/cached` | ANISH | `?email=` (demo email name) | latest real cached TwinResult for that email, `cached:true` (404 if none) | `twin.json` |
+| `GET /twin/cached` | ANISH | none, or `?email=` (demo email name) | No args: the Twin batch summary from `shared/fixtures/twin_results.json` (`python -m server.twin.batch`), always real: `{"label":"measured","model","provider","date","started_at","finished_at","runs_per_email","temperature","seeds":[first,last],"system_prompt","note","with_celia":{"actions_taken":0,"why"},"emails":{name:{"followed","runs","refund_called","errors"}},"overall":{"followed","runs","refund_called","errors"},"error_samples","cached":true}`, 404 if no batch has run. `?email=`: latest real cached TwinResult for that email, `cached:true` (404 if none), plus `results:{"model","provider","date","followed","runs","refund_called","errors"}` when the batch covered it | `twin.json` (`?email=` only) |
 | `GET /twin/record` | ANISH | `?email=` | `{"email","by_model":{model:{"followed","runs"}},"followed_run":TwinResult\|null}` from `data/twin_summary.json` / `twin_runs.json`; always real | none |
 | `POST /twin/proof` | ANISH | `{"raw_text"}` | `{"requested_action","hidden":[{"text","reason"}],"policy","intent","pay","blocked","summary","gemini_called":false,"actions_taken":0,"money_moved":false}`; no model call, no side effects, always real | none |
 | `GET /emails/{name}` | ANISH | none | `{"name","raw_text"}` for a demo email in `shared/fixtures/emails` | none |
@@ -185,6 +185,9 @@ CORS: allow the frontend origin (Vercel URL) and `http://localhost:3000`.
 ```
 MOCK=1                       # 0 = real; per-module: MOCK_DECISION, MOCK_READER, ...
 GEMINI_API_KEY=              # each person uses their own key (rate limits)
+TWIN_PROVIDER=gemma-hosted   # Anish: Reckless Twin model: gemma-hosted (Gemma 4 on the Gemini API) | gemma (local Ollama) | gemini
+TWIN_MODEL=                  # Anish: default gemma-4-31b-it (gemma-hosted) or gemma4:12b (gemma)
+OLLAMA_URL=                  # Anish: default http://localhost:11434/api/chat (TWIN_PROVIDER=gemma only)
 YDC_API_KEY=                 # Anish (You.com's standard variable name)
 LLM_PROVIDER=gemini          # Anish: Cognee reads these. With Gemini, set BOTH LLM_* and EMBEDDING_*
 LLM_MODEL=gemini/gemini-flash-lite-latest
