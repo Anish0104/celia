@@ -31,3 +31,11 @@ def email(name: str):
     if name not in texts:
         raise HTTPException(404, f"no demo email {name!r}; known: {', '.join(texts)}")
     return {"name": name, "raw_text": texts[name]}
+
+
+@router.post("/twin/proof")
+def twin_proof(body: TwinIn):
+    """Act 5: push the money move the email asks for through the real gates (policy, signing, pay).
+    No Gemini call and no side effects, so it is always real, whatever MOCK_TWIN says."""
+    from server.twin import proof
+    return proof.prove(body.raw_text)
