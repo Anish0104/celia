@@ -28,5 +28,5 @@ export default function TrustPage() {
       setTrust(await approvePromotion()); setMsg("Approved. Celia's ceiling is raised.");
     } catch (e: any) { setMsg(e?.name === "NotAllowedError" ? "Cancelled." : String(e?.message || e)); } finally { setBusy(false); }
   };
-  return trust ? <TrustView trust={trust} onPromote={promote} busy={busy} msg={msg} /> : <p className="muted">Loading…</p>;
+  return trust ? <TrustView trust={trust} onPromote={promote} busy={busy} msg={msg} /> : <div className="scr"><p className="muted">Loading…</p></div>;
 }

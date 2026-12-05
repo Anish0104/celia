@@ -4,11 +4,12 @@ import { api, apiForm, MOCK } from "@/lib/api";
 import { callMood, flagRows, outcomeRows } from "@/lib/callText";
 import { startFallback, type FallbackCall } from "@/lib/fallbackVoice";
 import { startLive, type LiveCall, type Speaker } from "@/lib/live";
-import { useTrustTier } from "@/lib/useTrustTier";
-import Celia from "../_components/Celia";
-import { Camera, Mic } from "../_components/Icons";
-import { Pill } from "../_components/labels";
-import { Bracket, Framed } from "../_story/ui";
+import { toDesign } from "@/lib/celia";
+import Button from "../_ui/Button";
+import Celia from "../_ui/Celia";
+import { Camera, Mic } from "../_ui/Icons";
+import Pill from "../_ui/Pill";
+import SectionHeader from "../_ui/SectionHeader";
 import { CallRows, Transcript, type Line } from "./parts";
 
 // /call: Acme calls in (invoice INV-4471). The mic button starts Celia on Gemini 4 Live with a token
@@ -17,7 +18,6 @@ import { CallRows, Transcript, type Line } from "./parts";
 type Status = "idle" | "connecting" | "live" | "ended";
 
 export default function CallPage() {
-  const tier = useTrustTier();
   const [status, setStatus] = useState<Status>("idle");
   const [mode, setMode] = useState<"live" | "fallback" | null>(null);
   const [callId, setCallId] = useState<string | null>(null);
@@ -123,33 +123,32 @@ export default function CallPage() {
 
   if (MOCK) {
     return (
-      <div className="phone" style={{ textAlign: "center", paddingTop: 40 }}>
-        <Celia mood="sleepy" tier={tier} size={120} />
-        <p className="muted">The call needs the backend (NEXT_PUBLIC_MOCK=0).</p>
+      <div className="scr" style={{ textAlign: "center" }}>
+        <div className="mt32" style={{ display: "flex", justifyContent: "center" }}><Celia mood="idle" size={88} /></div>
+        <h1 className="title mt24">The call needs the backend</h1>
+        <p className="muted mt8">Set NEXT_PUBLIC_MOCK=0 and start the backend.</p>
       </div>
     );
   }
 
   return (
-    <div className="phone">
-      <div className="phone-celia">
-        <Celia mood={say.mood} tier={tier} size={120} />
-        <div key={say.line} className="bubble">{say.line}{"sub" in say && say.sub && <span className="sub">{say.sub}</span>}</div>
+    <div className="scr">
+      <div className="hstack" style={{ alignItems: "flex-start" }}>
+        <Celia mood={toDesign[say.mood]} size={88} />
+        <div className="mt8"><p className="quip" key={say.line} aria-live="polite">{say.line}</p>
+          {"sub" in say && say.sub && <p className="muted" style={{ fontSize: 14 }}>{say.sub}</p>}</div>
       </div>
 
-      <Bracket>On the call</Bracket>
-      <Framed>
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <div className="label">Acme Corp · INV-4471</div>
-          {mode && <Pill>{mode === "live" ? "Gemini 4 Live" : "Fallback voice"}</Pill>}
-        </div>
+      <section className="mt24">
+        <SectionHeader title="On the call" meta={<>ACME CORP · INV-4471</>} />
+        {mode && <p className="mt8"><Pill tone={mode === "live" ? "ink" : undefined}>{mode === "live" ? "Gemini 4 Live" : "Fallback voice"}</Pill></p>}
 
-        <div className="mic-wrap">
-          <button className={`mic ${status === "live" ? "on" : ""}`} onClick={status === "live" || status === "connecting" ? end : start}
+        <div className="mt24" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+          <button type="button" className={`mic ${status === "live" ? "on" : ""}`} onClick={status === "live" || status === "connecting" ? end : start}
             disabled={status === "connecting"} aria-label={status === "live" ? "End call" : "Start call"}>
             <Mic size={30} />
           </button>
-          <div className="muted" style={{ fontSize: 15 }}>
+          <div className="muted" style={{ fontSize: 15 }} aria-live="polite">
             {status === "idle" ? "Start call" : status === "connecting" ? "Connecting…" : status === "live" ? "Listening · tap to end" : "Call ended · tap to call again"}
           </div>
         </div>
@@ -159,16 +158,16 @@ export default function CallPage() {
         {status === "live" && callId && <CheckCamera callId={callId} onScanned={onScanned} onError={setError} />}
 
         {status === "live" && mode === "fallback" && (
-          <form onSubmit={sendTyped} className="row" style={{ flexWrap: "nowrap", marginTop: 12 }}>
-            <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Or type what the caller says" aria-label="Caller line" style={{ flex: 1, minWidth: 0 }} />
-            <button type="submit" className="secondary">Send</button>
+          <form onSubmit={sendTyped} className="askrow mt12">
+            <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Or type what the caller says" aria-label="Caller line" className="field" />
+            <Button type="submit" variant="out">Send</Button>
           </form>
         )}
 
-        {rows.length > 0 && <div style={{ marginTop: 20 }}><CallRows rows={rows} /></div>}
-        {note && <p className="faint" style={{ fontSize: 14 }}>{note}</p>}
-        {error && <p className="red" style={{ fontSize: 15 }}>{error}</p>}
-      </Framed>
+        {rows.length > 0 && <div className="mt24"><CallRows rows={rows} /></div>}
+        {note && <p className="muted mt12" style={{ fontSize: 14 }}>{note}</p>}
+        {error && <p className="red mt12" style={{ fontSize: 15 }}>{error}</p>}
+      </section>
     </div>
   );
 }
@@ -211,15 +210,13 @@ function CheckCamera({ callId, onScanned, onError }: { callId: string; onScanned
   };
 
   if (!open) {
-    return <div className="row" style={{ marginTop: 16 }}><button className="secondary" onClick={show} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><Camera /> Show check</button></div>;
+    return <Button variant="out" className="mt16" onClick={show}><Camera /> Show check</Button>;
   }
   return (
-    <div className="stack" style={{ marginTop: 16 }}>
+    <div className="stack mt16">
       <video ref={video} className="cam" playsInline muted />
-      <div className="row">
-        <button onClick={capture} disabled={busy}>{busy ? "Reading the check…" : "Capture"}</button>
-        <button className="secondary" onClick={close} disabled={busy}>Cancel</button>
-      </div>
+      <Button onClick={capture} disabled={busy}>{busy ? "Reading the check…" : "Capture"}</Button>
+      <Button variant="out" onClick={close} disabled={busy}>Cancel</Button>
     </div>
   );
 }

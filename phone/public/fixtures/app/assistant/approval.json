@@ -92,6 +92,23 @@
         "Why not approve?",
         "What was hidden?"
       ]
+    },
+    {
+      "question": "Is the check real?",
+      "anchor": "ev_postdated",
+      "answer": "The check is real paper, but it shows $32,000, not $48,000, and it is dated 2026-12-20. It can't be deposited before then, so it counts as a promise, not cash.",
+      "citations": [
+        {
+          "source": "reader",
+          "ref_id": "call_demo:INV-4471",
+          "label": "check_4471"
+        }
+      ],
+      "followups": [
+        "Why not approve?",
+        "What was hidden?",
+        "What does Celia recommend?"
+      ]
     }
   ],
   "default": {

@@ -8,7 +8,7 @@
 //   POST /intents/{id}/decline            signed decline
 //   GET  /customers/{id}/promises         promise history + score
 //   GET  /nightshift/latest/brief         morning brief (FEATURES.md: GET /nightshift/{run_id}/brief)
-import { answerFromBook, type Book } from "./assistantMock";
+import { answerFromBook, isActionRequest, type Book } from "./assistantMock";
 import type { AskResponse, Brief, ContextItem, Intent, Promises, Reconciliation, ScreenName, Trust, Verify } from "./types";
 
 export const BASE = (typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_URL) || "/api"; // forwarded to the backend (next.config.mjs)
@@ -152,7 +152,8 @@ export async function getPolicy(intent: Intent, decision: any, kase: any): Promi
   const idea = (decision?.ideas || []).find((x: any) => x.idea_id === intent.idea_id);
   if (!idea) return undefined;
   const p = await http<any>("/policy/check", "POST", { idea, case: kase }).catch(() => null);
-  return p ? { allowed: p.allowed, needs_human: true, reason: p.reasons?.[0] || p.reason } : undefined;
+  return p ? { allowed: p.allowed, needs_human: true, reason: p.reasons?.[0] || p.reason,
+    rule: p.rule || p.violations?.[0]?.rule || p.checks?.find?.((c: any) => !c.ok)?.name } : undefined;
 }
 
 export async function getReconcile(callId: string | undefined, invoiceId: string): Promise<Reconciliation | null> {
@@ -199,8 +200,14 @@ export async function ask(screen: ScreenName, items: ContextItem[], question: st
   try {
     return await http<AskResponse>("/assistant/ask", "POST", { screen, items: wire, question, history: history.slice(-6) });
   } catch (e) {
-    // The assistant router is not on this backend (404) or is mocked (501): canned answers, labelled.
-    if (e instanceof ApiError && (e.status === 404 || e.status === 501)) return { ...(await book()), canned: true };
+    // The assistant router is not on this backend (404) or is mocked (501). The canned book only describes the
+    // demo write-off, so it must not answer about real requests: refusals still work (they are code), the rest
+    // says plainly that Celia can't answer here yet.
+    if (e instanceof ApiError && (e.status === 404 || e.status === 501)) {
+      if (isActionRequest(question)) return { ...(await book()), canned: true };
+      return { answer: "I can't answer questions on this backend yet: the assistant isn't connected. Everything on the card comes straight from the server.",
+        anchor: null, citations: [{ source: "screen", ref_id: "", label: "assistant offline" }], followups: [], refused: null, canned: true };
+    }
     throw e;
   }
 }
@@ -239,9 +246,19 @@ export async function triggerEscalation(): Promise<string> {
   return i.intent_id;
 }
 
-export async function tamper(intentId: string): Promise<any> {
-  if (await isMock()) { ls.set("celia_tamper", "1"); return { valid: false, mock: true }; }
-  return http(`/intents/${intentId}/tamper-test`, "POST", { field: "total_cents", new_value: 1800000 });
+export interface TamperOut { field: string; old_value: unknown; new_value: number; hash_before: string; hash_after: string; valid: boolean; reason?: string; mock?: boolean }
+/** Presenter: change the amount on a copy and check the signature against it (POST /intents/{id}/tamper-test).
+ *  Mock: the same shape; the demo write-off also changes in this phone's mock state. */
+export async function tamper(intentId: string, newCents = 1800000): Promise<TamperOut> {
+  if (await isMock()) {
+    const { intentHash } = await import("./canonical");
+    const i = await getIntent(intentId);
+    if (intentId === "int_demo_wo") ls.set("celia_tamper", "1");
+    const changed = { ...i, total_cents: newCents };
+    return { field: "total_cents", old_value: i.total_cents, new_value: newCents, hash_before: i.hash,
+      hash_after: await intentHash(changed as unknown as Record<string, unknown>), valid: false, mock: true };
+  }
+  return http<TamperOut>(`/intents/${intentId}/tamper-test`, "POST", { field: "total_cents", new_value: newCents });
 }
 
 export { http };

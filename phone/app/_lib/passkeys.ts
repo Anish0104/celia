@@ -24,7 +24,10 @@ export const cfoCredential = () => store.get(CRED);
 export const clearCfo = () => store.set(CRED, null);
 
 export async function becomeCfo(): Promise<string> {
-  if (await isMock()) { store.set(CRED, "mock-credential"); return "mock-credential"; }
+  if (await isMock()) {   // simulated: a random id shaped like a real credential id
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+    store.set(CRED, id); return id;
+  }
   const unsupported = passkeySupport();
   if (unsupported) throw new Error(unsupported);
   const optionsJSON = await http<any>("/passkeys/register/options", "POST", { user: CFO_USER });
@@ -36,7 +39,7 @@ export async function becomeCfo(): Promise<string> {
 
 export type SignResult =
   | { kind: "signed"; decision: "approve" | "decline"; hash: string; at: string; note?: string }
-  | { kind: "tampered"; displayed: Intent; current: Intent }
+  | { kind: "tampered"; displayed: Intent; current: Intent; signedHash?: string; currentHash?: string }
   | { kind: "error"; message: string };
 
 const b64url = (bytes: Uint8Array) =>
@@ -53,6 +56,7 @@ export async function decide(displayed: Intent, decision: "approve" | "decline")
       return { kind: "tampered", displayed, current };
 
     if (await isMock()) {
+      await new Promise((r) => setTimeout(r, 1200));   // the Face ID moment, simulated
       markStatus(displayed.intent_id, decision === "approve" ? "signed" : "declined");
       const h = decision === "approve" ? shownHash : await decisionHash("decline", displayed.intent_id, shownHash);
       return { kind: "signed", decision, hash: h, at: now };

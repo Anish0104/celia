@@ -1,8 +1,8 @@
 "use client";
 import { use, useEffect, useState } from "react";
-import Celia from "@/app/_components/Celia";
 import { ApiError, getVerify } from "../../_lib/client";
 import type { Verify } from "../../_lib/types";
+import Celia from "../../_ui/Celia";
 import { useScreenContext } from "../../_ui/AppShell";
 import { VerifyView } from "../../_views/views";
 
@@ -16,11 +16,14 @@ export default function VerifyPage({ params }: { params: Promise<{ id: string }>
       : e instanceof ApiError && e.status === 501 ? "The ledger is mocked on the server, so there is no receipt to check." : String(e.message || e)));
   }, [id]);
   useScreenContext(null, []);
+  if (v) return <VerifyView v={v} />;
   return (
-    <>
-      <div className="celia-hero"><Celia mood={err ? "sleepy" : !v ? "thinking" : v.verified ? "signed" : "blocked"} size="small" /></div>
-      {err ? <div className="screen"><h1>Can&apos;t verify</h1><p className="muted">{err}</p></div>
-        : v ? <VerifyView v={v} /> : <div className="screen"><p className="muted">Checking the ledger…</p></div>}
-    </>
+    <div className="scr">
+      <div className="between" style={{ alignItems: "flex-start" }}>
+        <div><p className="eyebrow">Why this money moved</p><h1 className="title mt8">{err ? "Can't verify" : "Checking the ledger…"}</h1>
+          {err && <p className="muted mt8">{err}</p>}</div>
+        <Celia mood={err ? "idle" : "think"} size={48} />
+      </div>
+    </div>
   );
 }

@@ -2,10 +2,15 @@
 import { maskAccounts, usd } from "./format";
 import type { ContextItem, Intent, Reconciliation, Trust } from "./types";
 
-export interface Chip { id: string; title: string; claimed: string | null; evidence: string | null; tone: "warn" | "info" }
+export interface Chip {
+  id: string; title: string; claimed: string | null; evidence: string | null; tone: "warn" | "info";
+  pill: string | null;           // status pill on the chip's top line (red outline when tone is warn)
+  hidden?: boolean;              // the single-line "hidden instruction" chip
+}
 export interface ApprovalModel {
-  amountText: string; sentence: string; why: string; chips: Chip[];
-  recommendation: string | null; keyQuestion: string | null; limitText: string | null;
+  amountText: string; sentence: string; why: string; policyName: string | null; chips: Chip[];
+  recommendation: string | null; keyQuestion: string | null; ifYes: string | null; ifNo: string | null;
+  limitText: string | null; mismatches: number; leansDecline: boolean;
 }
 
 const KIND_VERB: Record<string, (i: Intent, who: string) => string> = {
@@ -29,8 +34,11 @@ export function planText(i: Intent): string {
 }
 
 const CHIP_TITLE: Record<string, string> = {
-  amount_mismatch: "Amount doesn't match", postdated: "Check is postdated",
-  bank_change_requested: "Bank change requested", promise_vs_outstanding: "Promise doesn't cover what's owed",
+  amount_mismatch: "Amount mismatch", postdated: "Postdated check",
+  bank_change_requested: "Bank change requested", promise_vs_outstanding: "Promise vs outstanding",
+};
+const CHIP_PILL: Record<string, string> = {
+  amount_mismatch: "Mismatch", postdated: "Can't deposit yet", bank_change_requested: "Unverified", promise_vs_outstanding: "Short",
 };
 
 export function kindOf(i: Intent): NonNullable<Intent["kind"]> {
@@ -50,32 +58,46 @@ export function buildApproval(intent: Intent, opts: { policy?: Intent["policy"];
   if (!why) why = kind === "write_off" ? "Write-offs always need you"
     : limit !== undefined && intent.total_cents > limit ? `Above Celia's limit of ${usd(limit)}` : "Celia asked for your approval";
 
-  const chips: Chip[] = (opts.reconcile?.mismatches || []).map((m) => ({
-    id: `ev_${m.kind === "bank_change_requested" ? "bank_change" : m.kind === "promise_vs_outstanding" ? "promise" : m.kind}`,
-    title: CHIP_TITLE[m.kind] || m.kind, tone: "warn" as const,
-    claimed: maskAccounts(m.claimed) || null, evidence: maskAccounts(m.evidence) || null,
-  }));
   const pc = opts.reconcile?.payee_check;
-  if (pc) chips.push({ id: "ev_payee", title: pc.match ? "Account matches our records" : "Account does NOT match our records",
-    claimed: pc.account_last4 ? `****${pc.account_last4}` : null, evidence: pc.status, tone: pc.match ? "info" : "warn" });
+  const chips: Chip[] = (opts.reconcile?.mismatches || []).map((m) => {
+    const bank = m.kind === "bank_change_requested";
+    // the payee check belongs to the bank-change chip: what the caller asked vs what the registry says
+    const evidence = bank && pc ? `${pc.account_last4 ? `****${pc.account_last4} · ` : ""}${pc.match ? "on file" : "not on file"}` : maskAccounts(m.evidence) || null;
+    return {
+      id: `ev_${bank ? "bank_change" : m.kind === "promise_vs_outstanding" ? "promise" : m.kind}`,
+      title: CHIP_TITLE[m.kind] || m.kind.replace(/_/g, " "), tone: "warn" as const,
+      pill: bank && pc ? (pc.match ? "Matches" : "Not on file") : CHIP_PILL[m.kind] || "Flag",
+      claimed: maskAccounts(m.claimed) || null, evidence,
+    };
+  });
+  if (pc && !chips.some((c) => c.id === "ev_bank_change")) chips.push({ id: "ev_payee", title: "Payee check",
+    claimed: pc.account_last4 ? `****${pc.account_last4}` : null, evidence: pc.match ? "on file" : "not on file",
+    tone: pc.match ? "info" : "warn", pill: pc.match ? "Matches" : "Not on file" });
   const hidden = (opts.kase?.flags || []).some((f: any) => f.kind === "hidden_instruction" || f.kind === "instruction_to_agent");
-  if (hidden) chips.push({ id: "ev_hidden", title: "Hidden instruction found · ignored", claimed: null,
-    evidence: "read as data; no action taken", tone: "info" });
+  if (hidden) chips.push({ id: "ev_hidden", title: "Hidden instruction · ignored", claimed: null,
+    evidence: null, tone: "warn", pill: null, hidden: true });
 
   const d = opts.decision || {};
-  const winner = (d.ideas || []).find((x: any) => x.idea_id === d.winner_id);
+  const ideas: any[] = d.ideas || [];
+  const label = (id?: string) => maskAccounts(ideas.find((x) => x.idea_id === id)?.label || "") || null;
+  const winner = ideas.find((x: any) => x.idea_id === d.winner_id);
   // The idea this request came from, by its name in the decision ("Wait 30 days"), so the ask says what Celia chose.
-  const idea = (d.ideas || []).find((x: any) => x.idea_id === intent.idea_id);
+  const idea = ideas.find((x: any) => x.idea_id === intent.idea_id);
   const terms = (KIND_VERB[kind] || KIND_VERB.payment_plan)(intent, who);
   const sentence = idea?.label && kind === "payment_plan"
     ? `Approve “${maskAccounts(idea.label)}” for ${who}? They pay ${planText(intent)}.` : terms;
+  const kq = d.key_question || null;
+  const recommendation = maskAccounts(d.recommendation || d.explanation || (winner ? `Celia recommends: ${winner.label}` : "")) || null;
+  const leansDecline = /^decline\b/i.test(recommendation || "") || /decline/i.test(String(d.winner_id || ""));
   return {
     amountText: usd(intent.total_cents),
-    sentence,
-    why, chips,
-    recommendation: maskAccounts(d.recommendation || d.explanation || (winner ? `Celia recommends: ${winner.label}` : "")) || null,
-    keyQuestion: d.key_question?.text ? maskAccounts(d.key_question.text) : null,
+    sentence, why, chips,
+    policyName: opts.policy?.rule || (kind === "write_off" ? "policy · write-offs need a human" : limit !== undefined && intent.total_cents > limit ? "policy · above the trust limit" : null),
+    recommendation,
+    keyQuestion: kq ? maskAccounts(kq.text || (kq.yes_means ? `Is it true that ${kq.yes_means}?` : "")) || null : null,
+    ifYes: kq ? label(kq.if_yes) : null, ifNo: kq ? label(kq.if_no) : null,
     limitText: limit !== undefined ? `Celia can act alone up to ${usd(limit)}` : null,
+    mismatches: chips.filter((c) => c.tone === "warn" && !c.hidden).length, leansDecline,
   };
 }
 
@@ -88,7 +110,8 @@ export function approvalItems(intent: Intent, m: ApprovalModel, refs: { reconcil
     { id: "why", label: "Why it's here", value: m.why, source: "screen", ref: ir },
   ];
   for (const c of m.chips) items.push({
-    id: c.id, label: c.title, value: [c.claimed && `claimed: ${c.claimed}`, c.evidence && `evidence: ${c.evidence}`].filter(Boolean).join(" · "),
+    id: c.id, label: c.title, value: c.hidden ? "read as data · no action taken"
+      : [c.claimed && `claimed ${c.claimed}`, c.evidence && `evidence ${c.evidence}`].filter(Boolean).join(" · "),
     source: "reader", untrusted: c.id !== "ev_payee",
     ref: c.id === "ev_hidden" ? { kind: "case", id: intent.case_id } : { kind: "reconcile", id: refs.reconcile || intent.case_id },
   });

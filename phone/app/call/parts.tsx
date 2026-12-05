@@ -1,13 +1,13 @@
 "use client";
 import type { Row } from "@/lib/callText";
 import type { Speaker } from "@/lib/live";
-import { Status } from "../_story/ui";
+import Pill from "../_ui/Pill";
 
 export type Line = { speaker: Speaker; text: string; final: boolean };
 
 /** The call's transcript: who said what, newest at the bottom. Lines still being heard are grey. */
 export function Transcript({ lines, empty = "Nothing said yet." }: { lines: Line[]; empty?: string }) {
-  if (!lines.length) return <p className="muted" style={{ margin: "16px 0 0", fontSize: 15 }}>{empty}</p>;
+  if (!lines.length) return <p className="muted mt16" style={{ fontSize: 15 }}>{empty}</p>;
   return (
     <ol className="transcript" aria-live="polite">
       {lines.map((l, k) => (
@@ -20,14 +20,17 @@ export function Transcript({ lines, empty = "Nothing said yet." }: { lines: Line
   );
 }
 
-/** Flag rows (red outline), the promise and the hand-offs (outlined). */
+const TONE = { ok: ["ok", "OK"], bad: ["bad", "Flag"], ask: ["need", "Needs you"] } as const;
+
+/** Flags from the call (red), the promise and hand-offs: evidence-chip style, status in words. */
 export function CallRows({ rows }: { rows: Row[] }) {
   return (
-    <div className="stack">
+    <div>
       {rows.map((r) => (
-        <Status key={r.key} tone={r.tone} sub={r.sub}>
-          {r.href ? <a href={r.href}>{r.text} →</a> : r.text}
-        </Status>
+        <div key={r.key} className="ev">
+          <div className="top"><b>{r.href ? <a href={r.href}>{r.text} →</a> : r.text}</b><Pill tone={TONE[r.tone][0]}>{TONE[r.tone][1]}</Pill></div>
+          {r.sub && <p className="muted mt8" style={{ fontSize: 14, margin: "6px 0 0" }}>{r.sub}</p>}
+        </div>
       ))}
     </div>
   );

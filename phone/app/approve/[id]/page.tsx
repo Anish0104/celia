@@ -1,26 +1,29 @@
 "use client";
 import { use, useEffect, useState } from "react";
-import Celia, { type Mood } from "@/app/_components/Celia";
 import { approvalItems, buildApproval, type ApprovalModel } from "../../_lib/approval";
-import { getCase, getDecision, getIntent, getPolicy, getReconcile, getTrust } from "../../_lib/client";
+import { getCase, getDecision, getIntent, getPolicy, getReconcile, getTrust, tamper } from "../../_lib/client";
 import { decide, type SignResult } from "../../_lib/passkeys";
 import type { Intent } from "../../_lib/types";
-import { useApp, usePoll, useScreenContext } from "../../_ui/AppShell";
-import { ApprovalView } from "../../_views/views";
+import { useAssistant, usePoll, useScreenContext } from "../../_ui/AppShell";
+import { NoteSlot } from "../../_ui/MarginNote";
+import { approvalFace, ApprovalView } from "../../_views/views";
 
 // /approve/:id: the approval card. Everything shown comes from the server; the hash of what is shown
-// is checked before Face ID (lib/passkeys.ts).
+// is checked before Face ID (_lib/passkeys.ts). Celia's mood and line follow the design's state table.
 export default function IntentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { openAssistant } = useApp();
+  const assistant = useAssistant();
   const [intent, setIntent] = useState<Intent | null>(null);
   const [model, setModel] = useState<ApprovalModel | null>(null);
-  const [refs, setRefs] = useState<{ reconcile?: string; decision?: string }>({});
+  const [refs, setRefs] = useState<{ reconcile?: string; decision?: string; call?: string }>({});
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SignResult | null>(null);
   const [err, setErr] = useState("");
+  const [at, setAt] = useState<string | null>(null);
+  const [presenter, setPresenter] = useState(false);
 
   useEffect(() => {
+    setAt(new Date().toISOString()); setPresenter(sessionStorage.getItem("celia_presenter") === "1");
     (async () => {
       try {
         const i = await getIntent(id);
@@ -29,7 +32,7 @@ export default function IntentPage({ params }: { params: Promise<{ id: string }>
         const [policy, reconcile] = await Promise.all([getPolicy(i, decision, kase).catch(() => undefined),
           getReconcile(i.call_id, i.invoice_id)]);
         setIntent(i); setModel(buildApproval(i, { policy, reconcile, kase, decision, trust }));
-        setRefs({ reconcile: i.call_id ? `${i.call_id}:${i.invoice_id}` : undefined, decision: decision?.decision_id });
+        setRefs({ reconcile: i.call_id ? `${i.call_id}:${i.invoice_id}` : undefined, decision: decision?.decision_id, call: i.call_id });
       } catch (e: any) { setErr(String(e?.message || e)); }
     })();
   }, [id]);
@@ -43,18 +46,22 @@ export default function IntentPage({ params }: { params: Promise<{ id: string }>
     if (!intent) return;
     setBusy(true); setResult(await decide(intent, d)); setBusy(false);
   };
-  const mood: Mood = err ? "sleepy" : !model || busy ? "thinking" : result?.kind === "tampered" ? "blocked"
-    : result?.kind === "signed" ? "signed" : intent && (intent.status === "needs_approval" || intent.status === "pending") ? "asking" : "idle";
-  const signedApprove = result?.kind === "signed" && result.decision === "approve";
-  return (
-    <>
-      <div className="celia-hero"><Celia mood={mood} size="small" /></div>
-      {err ? <p className="red">{err}</p> : !intent || !model ? <p className="muted">Loading…</p> : <>
-        <ApprovalView intent={intent} model={model} busy={busy} result={result}
-          onApprove={() => act("approve")} onDecline={() => act("decline")} onAsk={openAssistant} />
-        {(signedApprove || intent.status === "signed" || intent.status === "paid") &&
-          <p className="screen"><a className="button" href={`/verify/${intent.intent_id}`}>Why did this money move? See the receipt</a></p>}
-      </>}
-    </>
-  );
+  const onTamper = async () => {
+    if (!intent) return;
+    try {
+      const r = await tamper(intent.intent_id);
+      if (!r.valid) setResult({ kind: "tampered", displayed: intent, current: { ...intent, total_cents: r.new_value },
+        signedHash: r.hash_before, currentHash: r.hash_after });
+    } catch (e: any) { setErr(String(e?.message || e)); }
+  };
+
+  if (err) return <div className="scr"><h1 className="title">Can&apos;t open this request</h1><p className="red mt8">{err}</p></div>;
+  if (!intent || !model) return <div className="scr"><p className="muted" aria-live="polite">Loading…</p></div>;
+  const n = assistant.note;
+  const face = approvalFace({ open: intent.status === "pending" || intent.status === "needs_approval", model, result, busy,
+    reading: assistant.phase === "reading" || assistant.panelOpen, note: n ? (n.r.refused === "action_not_allowed" ? "refused" : "note") : null,
+    status: intent.status });
+  return <ApprovalView intent={intent} model={model} face={face} busy={busy} result={result} at={at} receipt
+    callRef={refs.call} onApprove={() => act("approve")} onDecline={() => act("decline")} onAsk={assistant.open}
+    onTamper={presenter ? onTamper : undefined} slot={(a) => <NoteSlot anchor={a} />} />;
 }

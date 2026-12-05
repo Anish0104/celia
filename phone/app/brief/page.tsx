@@ -15,5 +15,5 @@ export default function BriefPage() {
     ...b.top.slice(0, 3).map((t, n) => ({ id: `top_${n + 1}`, label: t.customer, value: `${usd(t.amount_cents)} · ${t.why}`, source: "screen" as const, ref: { kind: "intent", id: t.intent_id } })),
   ] : [];
   useScreenContext("brief", items);
-  return b ? <BriefView brief={b} /> : <p className="muted">Loading…</p>;
+  return b ? <BriefView brief={b} /> : <div className="scr"><p className="muted">Loading…</p></div>;
 }

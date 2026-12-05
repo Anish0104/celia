@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
-import Celia from "@/app/_components/Celia";
 import { listIntents } from "../_lib/client";
+import { LinkButton } from "../_ui/Button";
+import Celia from "../_ui/Celia";
 import { usePoll, useScreenContext } from "../_ui/AppShell";
 import { needsYou } from "../_views/views";
 
@@ -16,11 +17,11 @@ export default function ApproveLatest() {
     else setNone(true);
   }, 2000);
   return (
-    <div className="screen" style={{ textAlign: "center" }}>
-      <div className="celia-hero"><Celia mood={none ? "sleepy" : "thinking"} size="medium" /></div>
-      <h1>{none ? "Nothing needs you" : "Checking…"}</h1>
-      <p className="muted">{none ? "Celia's handling it. When something needs your signature it opens here by itself." : ""}</p>
-      <p><a href="/">Inbox</a></p>
+    <div className="full" style={{ alignItems: "center", textAlign: "center" }}>
+      <div className="mt32"><Celia mood={none ? "idle" : "think"} size={88} /></div>
+      <h1 className="title mt24">{none ? "Nothing needs you" : "Checking…"}</h1>
+      <p className="sub mt8" aria-live="polite">{none ? "Celia's handling it. When something needs your signature, it opens here by itself." : ""}</p>
+      <div className="pin-bottom"><LinkButton variant="out" href="/">Open inbox</LinkButton></div>
     </div>
   );
 }

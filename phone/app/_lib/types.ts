@@ -21,7 +21,7 @@ export interface Intent {
   kind?: "payment_plan" | "discount" | "write_off";  // app
   customer_name?: string;                           // app
   call_id?: string;                                 // app
-  policy?: { allowed: boolean; needs_human?: boolean; reason?: string }; // app (real: POST /policy/check)
+  policy?: { allowed: boolean; needs_human?: boolean; reason?: string; rule?: string }; // app (real: POST /policy/check)
 }
 
 export interface Mismatch { kind: string; claimed: string | null; evidence: string | null; detail: string | null }
@@ -42,7 +42,7 @@ export interface Promises { customer_id: string; customer: string; kept: number;
 
 export interface Brief {
   run_id: string; label: string; n_invoices: number; auto_approved: number; sent_to_you: number; scams_blocked: number;
-  limit_start_cents: number; limit_end_cents: number;
+  limit_start_cents: number; limit_end_cents: number; recovered_cents?: number;
   top: { intent_id: string; customer: string; kind: string; amount_cents: number; why: string }[];
 }
 
