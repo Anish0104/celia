@@ -58,12 +58,13 @@ export default function IntentApproval({ intent, onDone, onBusy }:
 
   return (
     <div className="phone">
-      <div style={{ display: "grid", justifyItems: "center", gap: 10 }}>
+      <div className="phone-celia">
+        <span className="celia-glow sm" aria-hidden />
         <Celia mood={mood} tier={tier} size="small" />
         <div key={line} className="bubble">{line}</div>
       </div>
 
-      <div className="card" style={{ marginTop: 14, textAlign: "center" }}>
+      <div className="card" style={{ marginTop: 16, textAlign: "center" }}>
         <div className="label">Approve this payment plan</div>
         <div className="terms" style={{ margin: "12px 0 6px" }}>{t.installments} × {usd(t.amount_each_cents)}</div>
         <div className="muted" style={{ fontSize: 16 }}>every {t.interval_days} days from {t.start_date}</div>
@@ -78,7 +79,10 @@ export default function IntentApproval({ intent, onDone, onBusy }:
 
         {!result && !rejected && (
           <div className="stack">
-            <button className="go" onClick={approve} disabled={busy}>{busy ? "Waiting for Face ID…" : "Approve with Face ID"}</button>
+            <button className="go with-ic" onClick={approve} disabled={busy}>
+              <span className="btn-dot" aria-hidden><span className="material-symbols-rounded">face</span></span>
+              <span className="btn-text">{busy ? "Waiting for Face ID…" : "Approve with Face ID"}</span>
+            </button>
             <button className="secondary" onClick={reject} disabled={busy}>Reject</button>
           </div>
         )}

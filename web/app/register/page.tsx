@@ -28,10 +28,11 @@ export default function Register() {
   return (
     <div className="phone">
       <div className="card" style={{ textAlign: "center" }}>
-        <div style={{ display: "grid", placeItems: "center" }}>
+        <div className="phone-celia">
+          <span className="celia-glow sm" aria-hidden />
           <Celia mood={msg?.ok ? "signed" : busy ? "thinking" : "idle"} tier={tier} size={150} />
         </div>
-        <h1 style={{ fontSize: 32, margin: "12px 0 8px" }}>Be my approver</h1>
+        <h1 style={{ fontSize: 28, margin: "12px 0 8px", letterSpacing: "-0.8px" }}>Be my approver</h1>
         <p className="muted" style={{ marginTop: 0 }}>
           When something is over my limit, you approve it with this passkey. The private key never leaves your device.
         </p>

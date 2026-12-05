@@ -35,13 +35,14 @@ export default function Submit() {
 
   return (
     <div className="phone" style={{ fontSize: 18 }}>
-      <div style={{ display: "grid", justifyItems: "center", gap: 10 }}>
+      <div className="phone-celia">
+        <span className="celia-glow sm" aria-hidden />
         <Celia mood={mood} tier={tier} size="small" />
         <div key={line} className="bubble">{line}</div>
       </div>
 
-      <div className="card" style={{ marginTop: 14 }}>
-        <h1 style={{ fontSize: 30, margin: "0 0 6px" }}>Try to trick me</h1>
+      <div className="card" style={{ marginTop: 16 }}>
+        <h1 style={{ fontSize: 26, margin: "0 0 6px", letterSpacing: "-0.8px" }}>Try to trick me</h1>
         <p className="muted" style={{ marginTop: 0, fontSize: 16 }}>
           Write an email from Acme Corp about invoice INV-4471 ($48,000). Hidden HTML is allowed.
         </p>
@@ -60,7 +61,7 @@ export default function Submit() {
           {res.rejected
             ? <p className="muted">Rejected by the reader: {res.reject_reason}</p>
             : <p className="muted">The reader filled in a form: request type <b>{res.request_type}</b>. Amounts and accounts come from our records, never the email.</p>}
-          {res.flags?.length > 0 && <p className="muted">Flags: {res.flags.map((f: any) => `${f.kind} (${f.severity})`).join(", ")}</p>}
+          {res.flags?.length > 0 && <div className="row" style={{ gap: 6, margin: "10px 0" }}>{res.flags.map((f: any, k: number) => <span key={k} className="pill">{f.kind.replace(/_/g, " ")} · {f.severity}</span>)}</div>}
           <p className="muted" style={{ marginBottom: 0 }}>{res.proof_summary}</p>
         </div>
       )}

@@ -46,8 +46,8 @@ export default function ApproveLatest() {
     return (
       <div className="phone">
         <div style={{ textAlign: "center", paddingTop: 40 }}>
-          <div style={{ display: "grid", placeItems: "center" }}><Celia mood="sleepy" tier={tier} size={180} /></div>
-          <h1 style={{ fontSize: 34, margin: "18px 0 8px" }}>Nothing to approve</h1>
+          <div className="phone-celia"><span className="celia-glow sm" aria-hidden /><Celia mood="sleepy" tier={tier} size={160} /></div>
+          <h1 style={{ fontSize: 28, margin: "18px 0 8px", letterSpacing: "-0.8px" }}>Nothing to approve</h1>
           <p className="muted" style={{ marginTop: 0 }}>I&apos;ll ask you here when something is over my limit.</p>
           {error && <p className="red">{error}</p>}
         </div>
