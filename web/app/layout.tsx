@@ -1,15 +1,11 @@
 import "./globals.css";
 import type { ReactNode } from "react";
-import { DM_Sans } from "next/font/google";
+import { Figtree } from "next/font/google";
 import { THEME_BOOT } from "@/lib/theme";
 import Navbar from "./_components/Navbar";
 
-const dm = DM_Sans({ subsets: ["latin"], axes: ["opsz"], variable: "--font-dm", display: "swap" });
-
-// Only the icons the site uses (icon_names must be sorted), so the icon font stays tiny.
-const ICONS = ["cancel", "check_circle", "chevron_right", "dark_mode", "description", "face", "favorite", "fingerprint",
-  "light_mode", "play_arrow", "psychology", "shield", "trending_up"].sort().join(",");
-const ICON_CSS = `https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0&icon_names=${ICONS}&display=block`;
+// One variable font for everything (Google Sans Flex isn't in next/font, so Figtree).
+const sans = Figtree({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 
 export const metadata = {
   title: "Celia",
@@ -18,18 +14,14 @@ export const metadata = {
 };
 export const viewport = {
   width: "device-width", initialScale: 1,
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#F7F7F7" }, { media: "(prefers-color-scheme: dark)", color: "#121217" }],
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#FFFFFF" }, { media: "(prefers-color-scheme: dark)", color: "#000000" }],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-theme="light" className={dm.variable} suppressHydrationWarning>
+    <html lang="en" data-theme="light" className={sans.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link rel="stylesheet" href={ICON_CSS} />
       </head>
       <body>
         <Navbar />

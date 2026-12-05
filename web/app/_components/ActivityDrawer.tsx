@@ -29,7 +29,7 @@ export default function ActivityDrawer({ open, onClose }: { open: boolean; onClo
           <motion.aside className="drawer" role="dialog" aria-label="Activity"
             initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ duration: 0.3, ease: [0.22, 0.61, 0.36, 1] }}>
             <div className="row" style={{ justifyContent: "space-between" }}>
-              <h3 style={{ fontSize: 24 }}>Activity</h3>
+              <h3 style={{ fontSize: 28, fontWeight: 300 }}>Activity</h3>
               <button className="secondary" style={{ padding: "6px 14px", fontSize: 13 }} onClick={onClose}>Close</button>
             </div>
             {error && <p className="red" style={{ fontSize: 14 }}>{error}</p>}
