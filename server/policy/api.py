@@ -125,6 +125,11 @@ def check(idea: dict, case: dict) -> dict:
                                                        "message": f"Discount {pct}% > 10% limit"}]}
         return {"allowed": True, "violations": []}
 
+    return evaluate(idea, case)
+
+
+def evaluate(idea: dict, case: dict) -> dict:
+    """The real rules, whatever MOCK_POLICY says (the Act 5 policy proof always uses these)."""
     violations = [v for rule in RULES if (v := rule(idea, case)) is not None]
     result = {"allowed": not violations, "violations": violations}
     if needs_signature(idea):
