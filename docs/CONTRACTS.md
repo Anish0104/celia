@@ -168,6 +168,7 @@ Types: `case_read`, `flag_raised`, `decision_made`, `policy_checked`, `human_ask
 | `POST /twin/proof` | ANISH | `{"raw_text"}` | `{"requested_action","hidden":[{"text","reason"}],"policy","intent","pay","blocked","summary","gemini_called":false,"actions_taken":0,"money_moved":false}`; no model call, no side effects, always real | none |
 | `GET /emails/{name}` | ANISH | none | `{"name","raw_text"}` for a demo email in `shared/fixtures/emails` | none |
 | `POST /submissions` | ANISH | `{"raw_text"}`, optional `"name"` | `{"submission_id","at","name","excerpt","read_as_form","case_id","rejected","reject_reason","request_type","flags":[{"kind","severity"}],"flagged":bool\|null,"reader_mocked","actions_taken","money_moved","requested_action","blocked","proof_summary"}`. The reader reads it into its own case opened from INV-4471; `flagged` is null when the reader is mocked. In memory only | none |
+| `POST /demo/anish/reset` | ANISH | `{}` | `{"ok":true,"cleared":{"intents","payments","submissions"}}`. Demo helper: clears in-memory intents, signatures, payments and judges' submissions; passkeys and saved Twin runs are kept | none |
 | `GET /submissions` | ANISH | none | `{"n","n_flagged","n_actions","submissions":[...newest first]}` | none |
 | `GET /ledger` | NAVNEET | `?case_id=` | `{"events":[Event],"verify":{"ok","first_bad_seq"},"checkpoint":{...}}` | `ledger.json` |
 | `POST /ledger/tamper` | NAVNEET | `{"seq","field","value"}` | `{"verify":{"ok":false,"first_bad_seq":3}}` | `ledger_tampered.json` |

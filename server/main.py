@@ -41,6 +41,21 @@ app.include_router(backtest_router)
 app.include_router(attack_eval_router)
 
 
+@app.post("/demo/anish/reset")
+def demo_reset():
+    """Demo helper: forget Anish's in-memory state (intents, signatures, payments, judges' submissions).
+    Registered passkeys and the Twin's saved runs are kept."""
+    from server.payments import api as payments
+    from server.signing import api as signing
+    from server.twin import submissions
+    cleared = {"intents": len(signing.INTENTS), "payments": len(payments.PAYMENTS)}
+    signing.INTENTS.clear()
+    signing.SIGNATURES.clear()
+    payments.PAYMENTS.clear()
+    cleared["submissions"] = submissions.reset()
+    return {"ok": True, "cleared": cleared}
+
+
 @app.get("/health")
 def health():
     return {"ok": True, "modules": status()}
