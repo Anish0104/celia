@@ -18,6 +18,7 @@ from server.ledger.router import router as ledger_router
 from server.learning.router import router as learning_router
 from server.backtest.router import router as backtest_router
 from server.attack_eval.router import router as attack_eval_router
+from server.call.router import router as call_router
 
 app = FastAPI(title="Moneyverse", version="0.1.0")
 
@@ -41,20 +42,23 @@ app.include_router(ledger_router)
 app.include_router(learning_router)
 app.include_router(backtest_router)
 app.include_router(attack_eval_router)
+app.include_router(call_router)
 
 
 @app.post("/demo/anish/reset")
 def demo_reset():
-    """Demo helper: forget Anish's in-memory state (intents, signatures, payments, judges' submissions).
+    """Demo helper: forget Anish's in-memory state (intents, signatures, payments, judges' submissions, calls).
     Registered passkeys and the Twin's saved runs are kept."""
     from server.payments import api as payments
     from server.signing import api as signing
     from server.twin import submissions
+    from server.call import api as call
     cleared = {"intents": len(signing.INTENTS), "payments": len(payments.PAYMENTS)}
     signing.INTENTS.clear()
     signing.SIGNATURES.clear()
     payments.PAYMENTS.clear()
     cleared["submissions"] = submissions.reset()
+    cleared["calls"] = call.reset()
     return {"ok": True, "cleared": cleared}
 
 
