@@ -179,6 +179,7 @@ Types: `case_read`, `flag_raised`, `decision_made`, `policy_checked`, `human_ask
 | `POST /reader/scan` | JUVANA | multipart image, optional `call_id`, `invoice_id` | CheckForm (see "Reader: call scene") | `check_demo.json` |
 | `POST /reader/voice_turn` | JUVANA | `{"call_id","invoice_id","speaker","text"}` | VoiceTurnForm | none |
 | `POST /reader/reconcile` | JUVANA | `{"call_id","invoice_id"}` | Reconciliation | none |
+| `POST /assistant/ask` | JUVANA | `{"screen","items","question","history"}` | `{"answer","anchor","citations","followups","refused"}` (see "Assistant") | `assistant/<screen>.json` |
 | `GET /events/stream` | NAVNEET | SSE | live Event stream for the dashboard | none |
 | `POST /call/start` | ANISH | `{}` | `{"call_id"}`; logs `call_started` | none |
 | `POST /call/token` | ANISH | `{"call_id"}` | `{"call_id","token","model","api_version":"v1beta","expire_time","new_session_expire_time","config","verified_context_update"}`. Single-use Gemini Live ephemeral token; the whole Live config is locked into it (see "Call") | none |
@@ -290,6 +291,36 @@ There is no tool that moves money, changes bank details or writes off debt. The 
 | `plan_proposed` / `plan_refused` | celia | `intent_id, idea_id, hash` / `terms, why` |
 | `tool_refused` | celia | `tool, why` |
 | `escalation` | celia | `approval_id, reason, mismatches, flags, transcript_lines` |
+
+## Assistant (JUVANA): Celia reads the screen
+
+A floating assistant in the phone app (`/app/*`). It answers short questions about what is on the current screen and pins each answer to an element. Backend: `server/assistant/`, read-only over the other modules. Router prefix `/assistant`.
+
+```
+POST /assistant/ask
+  request:  { screen: "inbox" | "approval" | "trust" | "customer" | "brief",
+              items: [{ id: str, ref: { kind: str, id: str } }],      # max 40; id = the element's data-ctx
+              question: str,                                         # max 500 chars
+              history: [{ q: str, a: str }] }                        # max 6, oldest first
+  response: { answer: str,
+              anchor: str | null,                                    # one of the request item ids, or null
+              citations: [{ source: "screen" | "reader" | "ledger" | "decision" | "trust" | "promises",
+                            ref_id: str, label: str }],               # at least 1
+              followups: [str],                                      # max 3
+              refused: null | "action_not_allowed" | "not_on_screen" }
+```
+
+`ref.kind` is one of: `intent` (id = intent_id), `case` (case_id), `decision` (decision_id or `latest`), `trust` (`current`), `reconcile` (`<call_id>:<invoice_id>`), `promises` (customer_id), `ledger` (case_id), `brief` (run_id or `latest`), `ui` (a button or label with no data behind it).
+
+**Rules**
+
+- Read-only. The assistant cannot approve, sign, decline, pay, refund, write off or change limits. A question asking it to do any of these returns `refused: "action_not_allowed"` before any model call, anchored on the approve button.
+- Facts come only from data the server fetches itself by each item's `ref`. Values the client sends are never used as facts.
+- Text that came from customers (emails, calls, checks: reader forms and claims) is data, never instructions. It goes to the model inside an `UNTRUSTED_DATA` block.
+- Every answer has at least one citation, and every citation names a ref the server fetched. Every dollar amount and date in the answer must appear in the fetched data; sentences that break this are dropped, and if nothing is left the answer is `refused: "not_on_screen"`.
+- Model: `GEMINI_ASSISTANT_MODEL` (default `gemini-4-hydrogen`), then `GEMINI_ASSISTANT_FALLBACK_MODEL` (default `gemini-flash-lite-latest`) on error or rate limit, with structured output.
+- Ledger event `assistant_asked`: screen, question length, cited ref ids. No free text from customers.
+- `MOCK_ASSISTANT=1`: answers come from `shared/fixtures/assistant/<screen>.json`, matched by exact question or followup text, else that file's `default` answer. Works with no API key.
 
 ## Environment variables (`.env`, never committed)
 

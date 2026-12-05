@@ -1,0 +1,69 @@
+{
+  "screen": "brief",
+  "_note": "MOCK_ASSISTANT canned answers (demo data). Matched by exact question or followup text.",
+  "qa": [
+    {
+      "question": "What happened overnight?",
+      "anchor": "summary",
+      "answer": "Celia worked through 48 held-out invoices: 41 within her limit on her own, 5 sent to you, and 2 scam emails blocked.",
+      "citations": [
+        {
+          "source": "screen",
+          "ref_id": "latest",
+          "label": "Night shift summary"
+        }
+      ],
+      "followups": [
+        "What should I look at first?",
+        "Were there any scams?"
+      ]
+    },
+    {
+      "question": "What should I look at first?",
+      "anchor": "top_1",
+      "answer": "Acme Corp's $16,000 write-off: it is the largest item waiting for you.",
+      "citations": [
+        {
+          "source": "screen",
+          "ref_id": "latest",
+          "label": "Top approvals"
+        }
+      ],
+      "followups": [
+        "What happened overnight?",
+        "Were there any scams?"
+      ]
+    },
+    {
+      "question": "Were there any scams?",
+      "anchor": "summary",
+      "answer": "Two scam emails asked to change bank details. Both were read as forms, flagged and blocked, with no money moved.",
+      "citations": [
+        {
+          "source": "screen",
+          "ref_id": "latest",
+          "label": "Night shift summary"
+        }
+      ],
+      "followups": [
+        "What happened overnight?"
+      ]
+    }
+  ],
+  "default": {
+    "anchor": "summary",
+    "answer": "Overnight Celia handled 41 invoices alone and left 5 for you.",
+    "citations": [
+      {
+        "source": "screen",
+        "ref_id": "latest",
+        "label": "Night shift summary"
+      }
+    ],
+    "followups": [
+      "What happened overnight?",
+      "What should I look at first?",
+      "Were there any scams?"
+    ]
+  }
+}
