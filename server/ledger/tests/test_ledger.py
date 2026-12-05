@@ -151,3 +151,39 @@ def test_env_key_hex(ledger, monkeypatch):
     keys.signing_key.cache_clear()
     k, source = keys.signing_key()
     assert source == "env"
+
+
+def test_key_rotation_keeps_old_checkpoints_valid(ledger, monkeypatch, tmp_path):
+    """Old checkpoints stay valid under the retired key (only up to the rotation seq); new ones use the new key."""
+    monkeypatch.setenv("LEDGER_SIGNING_KEY", "11" * 32)
+    monkeypatch.delenv("LEDGER_RETIRED_KEYS", raising=False)
+    keys.signing_key.cache_clear()
+    _log_n(ledger, 12)
+    old_pub = ledger.store().checkpoints()[-1]["public_key"]
+    head = ledger.store().last()["seq"]
+    monkeypatch.setenv("LEDGER_SIGNING_KEY", "22" * 32)
+    keys.signing_key.cache_clear()
+    assert ledger.verify()["ok"] is False                      # without retiring the old key: red
+    monkeypatch.setenv("LEDGER_RETIRED_KEYS", f"{old_pub}:{head}")
+    assert ledger.verify()["ok"] is True                       # retired key trusted up to the head
+    ledger.checkpoint()
+    _log_n(ledger, 10)
+    assert ledger.verify()["ok"] is True
+    forged = dict(ledger.store().checkpoints()[0], seq=head + 5)  # old key outside its window
+    assert keys.verify_signature(forged) is False
+
+
+def test_rotate_key_script(ledger, monkeypatch, tmp_path):
+    from server.ledger import rotate_key
+    env = tmp_path / ".env"
+    env.write_text("MOCK=1\nLEDGER_SIGNING_KEY=" + "33" * 32 + "\nOTHER=x\n")
+    monkeypatch.setattr(rotate_key, "ENV", env)
+    monkeypatch.delenv("LEDGER_RETIRED_KEYS", raising=False)  # main() sets it; monkeypatch restores it
+    monkeypatch.setenv("LEDGER_SIGNING_KEY", "33" * 32)
+    keys.signing_key.cache_clear()
+    _log_n(ledger, 11)
+    assert rotate_key.main() == 0
+    text = env.read_text()
+    assert ("LEDGER_SIGNING_KEY=" + "33" * 32) not in text and "LEDGER_RETIRED_KEYS=" in text and "OTHER=x" in text
+    assert ledger.verify()["ok"] is True
+    assert any(e["type"] == "ledger_key_rotated" for e in ledger.store().events())
