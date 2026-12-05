@@ -1,21 +1,18 @@
 {
-  "K": 10,
-  "limit_cents": 1944136,
+  "K": 11,
+  "limit_cents": 1937743,
   "pending_promotions": [
     {
-      "step": 16,
+      "step": 18,
+      "to_tier": 1,
       "limit_cents": 2500000,
       "proposed_ceiling_cents": 3250000
     },
     {
-      "step": 30,
+      "step": 38,
+      "to_tier": 2,
       "limit_cents": 3250000,
       "proposed_ceiling_cents": 4000000
-    },
-    {
-      "step": 155,
-      "limit_cents": 4000000,
-      "proposed_ceiling_cents": 5000000
     }
   ],
   "target_cents": 2000000,

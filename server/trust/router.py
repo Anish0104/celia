@@ -1,3 +1,5 @@
+from typing import Optional
+
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -24,12 +26,14 @@ def approve():
 class SeedIn(BaseModel):
     replay_steps: int = Field(ge=0)
     stop_at_pending_promotion: bool = False  # replay to the next promotion and leave it pending
+    promotion_tier: Optional[int] = Field(default=None, ge=1, le=3)  # stop at the request for this tier
 
 
 @router.post("/trust/seed")
 def seed(body: SeedIn):
     try:
-        return mock_or("trust", "trust", api.seed, body.replay_steps, body.stop_at_pending_promotion)
+        return mock_or("trust", "trust", api.seed, body.replay_steps, body.stop_at_pending_promotion,
+                       body.promotion_tier)
     except (ValueError, FileNotFoundError) as e:
         return JSONResponse(status_code=422, content={"error": str(e)})
 

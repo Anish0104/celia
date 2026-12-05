@@ -186,7 +186,8 @@ def explain_rerank(ideas: list, case: dict) -> dict:
 
 
 # ---------- demo reset
-def demo_reset(replay_steps: int | None = None, stop_at_pending_promotion: bool = False) -> dict:
+def demo_reset(replay_steps: int | None = None, stop_at_pending_promotion: bool = False,
+               promotion_tier: int | None = None) -> dict:
     """One call before a rehearsal or the live demo: clear Juvana's runtime state, then set trust.
 
     Clears: stored cases + raw emails, scored outcomes, live preferences, the rerank idea cache.
@@ -212,7 +213,7 @@ def demo_reset(replay_steps: int | None = None, stop_at_pending_promotion: bool 
     elif replay_steps is None:
         trust = trust_api.reset()
     else:
-        trust = trust_api.seed(replay_steps, stop_at_pending_promotion)
+        trust = trust_api.seed(replay_steps, stop_at_pending_promotion, promotion_tier)
     log("trust_changed", None, ACTOR, {"event": "demo_reset", "cleared": cleared,
                                        "replay_steps": replay_steps,
                                        "stop_at_pending_promotion": stop_at_pending_promotion,
