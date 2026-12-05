@@ -61,8 +61,8 @@ export function greeting(d = new Date()) {
   return h < 12 ? "Morning, CFO." : h < 18 ? "Afternoon, CFO." : "Evening, CFO.";
 }
 
-export function InboxView({ intents, trust, updatedAgo, hello = "Morning, CFO." }: {
-  intents: Intent[]; trust: Trust | null; updatedAgo?: number | null; hello?: string;
+export function InboxView({ intents, trust, updatedAgo, hello = "Morning, CFO.", guide }: {
+  intents: Intent[]; trust: Trust | null; updatedAgo?: number | null; hello?: string; guide?: ReactNode;
 }) {
   const sorted = [...intents].sort((a, b) => Number(needsYou(b)) - Number(needsYou(a)));
   const n = sorted.filter(needsYou).length;
@@ -75,6 +75,7 @@ export function InboxView({ intents, trust, updatedAgo, hello = "Morning, CFO." 
         <div><h1 className="title">{hello}</h1>
           <p className="sub">{n === 0 ? "All handled. Nothing needs your signature." : `${n === 1 ? "One needs" : `${n} need`} your signature. The rest is handled.`}</p></div>
       </div>
+      {guide}
       <Ticker items={t.items} sentence={t.sentence} />
       <HeroCard className="mt16" data-ctx="limit_strip">
         <p className="eyebrow">Celia can act alone up to</p>
@@ -92,11 +93,8 @@ export function InboxView({ intents, trust, updatedAgo, hello = "Morning, CFO." 
           <b>{customerName(i)}</b><span className="amt">{usd(i.total_cents)}</span>
           <span className="typ">{kindText(i)}</span><span className="st"><StatusPill status={i.status} /></span>
         </a>))}</div>
-      <nav className="chips mt24" aria-label="More">
-        <a className="chip" href="/trust" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>Trust</a>
-        <a className="chip" href="/brief" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>Morning brief</a>
-        <a className="chip" href="/customer/C-0042" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>Acme Corp</a>
-        <a className="chip" href="/call" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>Call</a>
+      <nav className="chips mt24" aria-label="Customers">
+        <a className="chip" href="/customer/C-0042" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>Customer · Acme Corp</a>
       </nav>
     </div>
   );

@@ -5,6 +5,7 @@ const API = (process.env.CELIA_API_URL || "http://localhost:8000").replace(/\/$/
 /** @type {import('next').NextConfig} */
 export default {
   reactStrictMode: true,
-  allowedDevOrigins: ["*.ngrok-free.app", "*.ngrok.app", "*.ngrok.io"],
+  devIndicators: false,   // the dev badge sits on the tab bar on a phone
+  allowedDevOrigins: ["*.ngrok-free.app", "*.ngrok-free.dev", "*.ngrok.app", "*.ngrok.io"],
   async rewrites() { return [{ source: "/api/:path*", destination: `${API}/:path*` }]; },
 };

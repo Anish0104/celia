@@ -10,6 +10,7 @@ import Capsule from "./Capsule";
 import { AppCtx, AssistantCtx, type AppState, type AssistantState, type Phase } from "./context";
 import MarginNote, { type Note } from "./MarginNote";
 import SandboxTag from "./SandboxTag";
+import TabBar, { TAB_PATHS } from "./TabBar";
 import Sweep from "./Sweep";
 import WhatISeePanel from "./WhatISeePanel";
 
@@ -190,6 +191,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     : phase === "answering" ? "Thinking…" : panelOpen ? `What I see · ${seen.length + app.length}`
     : notes.length ? `Celia · ${notes.length} message${notes.length > 1 ? "s" : ""} · tap to continue` : capsuleLine(allIntents);
   // Celia is app-wide: the capsule is on every screen except full-page single tasks (welcome, register, control, the call)
+  const tabs = !!path && TAB_PATHS.test(path);
   const showCapsule = !!alert || !/^\/(welcome|register|control|call)(\/|$)/.test(path);
   // the screen's default questions you haven't asked yet, topped up with the last answer's follow-ups
   const asked = new Set(notes.map((n) => n.q.toLowerCase()));
@@ -199,7 +201,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <AppCtx.Provider value={appState}>
       <AssistantCtx.Provider value={assistant}>
-        <div className="app" ref={appRef}>
+        <div className={`app${tabs ? " has-tabs" : ""}`} ref={appRef}>
           {showCapsule && <Capsule label={label} thinking={phase === "reading" || phase === "answering"} expanded={panelOpen}
             needs={!!alert} onPointerDown={down} onPointerUp={up} onPointerLeave={() => hold.current && clearTimeout(hold.current)} />}
           <Sweep run={run} />
@@ -209,6 +211,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           {note && !panelOpen && (refused || !inFlow) && <MarginNote note={note} pinned onCite={cite} />}
           <main>{children}</main>
           <SandboxTag mock={mock} />
+          {tabs && <TabBar path={path} />}
         </div>
         {alert && <AlertView intent={alert} onReview={() => { const id = alert.intent_id; setAlert(null); window.location.href = `/approve/${id}`; }}
           onLater={() => setAlert(null)} />}
