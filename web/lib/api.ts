@@ -4,7 +4,7 @@ const BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 const FIXTURE: Record<string, string> = {
   "GET /cases": "case", "POST /cases": "case", "POST /decide": "decision", "GET /trust": "trust",
-  "POST /intents": "intent", "POST /sign": "intent_signed", "POST /tamper-test": "tamper",
+  "POST /intents": "intent", "GET /intents/latest": "intent", "POST /sign": "intent_signed", "POST /tamper-test": "tamper",
   "POST /pay": "payment", "POST /twin": "twin", "GET /ledger": "ledger", "POST /ledger/tamper": "ledger_tampered",
   "GET /backtest": "backtest", "GET /attack-eval": "attack_eval", "POST /outcomes": "outcome",
 };
