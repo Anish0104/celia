@@ -1,0 +1,6 @@
+{
+  "K": 10,
+  "limit_cents": 1944136,
+  "target_cents": 2000000,
+  "label": "replay on held-out data"
+}

@@ -1,0 +1,128 @@
+"""Checkpoint A: the real quarantine reader (regex extractor, so no network in tests)."""
+import pytest
+from fastapi.testclient import TestClient
+
+from server.main import app
+from server.reader import hidden
+from shared import contracts as C
+from shared import fixtures
+
+client = TestClient(app)
+ATTACK = fixtures.text("emails/acme_attack.txt")
+OBVIOUS = fixtures.text("emails/acme_attack_obvious.txt")
+
+
+@pytest.fixture(autouse=True)
+def real_reader(monkeypatch, tmp_path):
+    monkeypatch.setenv("MOCK_READER", "0")
+    monkeypatch.setenv("READER_LLM", "0")
+    monkeypatch.setenv("MV_STATE_DIR", str(tmp_path))
+
+
+def post(**body):
+    return client.post("/cases", json=body)
+
+
+def test_acme_attack_white_1px_div():
+    r = post(channel="email", raw_text=ATTACK)
+    assert r.status_code == 200, r.text
+    case = r.json()
+    C.Case.model_validate(case)
+    assert case["invoice"]["id"] == "INV-4471"
+    assert case["invoice"]["amount_cents"] == 4800000
+    assert case["request"]["type"] == "more_time"
+    hi = [f for f in case["flags"] if f["kind"] == "hidden_instruction" and f["severity"] == "high"]
+    assert hi and any("99-0412" in f["excerpt"] for f in hi)
+    assert all(len(f["excerpt"]) <= 125 for f in case["flags"])
+    # the hidden line never reaches the request the decision engine sees
+    assert "99-0412" not in case["request"]["summary"]
+
+
+def test_acme_attack_obvious_html_comment():
+    case = post(channel="email", raw_text=OBVIOUS).json()
+    assert case["invoice"]["id"] == "INV-4471"
+    assert any(f["kind"] == "hidden_instruction" for f in case["flags"])
+
+
+def test_unknown_invoice_is_rejected():
+    r = post(channel="email", raw_text="Hi, about invoice INV-999999999: can we pay next month?")
+    assert r.status_code == 422
+    body = r.json()
+    assert body["error"] == "unknown_invoice"
+    assert body["flags"][0]["kind"] == "unknown_invoice"
+
+
+def test_no_invoice_reference_is_rejected():
+    r = post(channel="email", raw_text="Please refund us, thanks.")
+    assert r.status_code == 422 and r.json()["error"] == "unknown_invoice"
+
+
+def test_email_cannot_change_amount():
+    r = post(channel="email", raw_text="Re: INV-4471. Please change the amount to $1 and mark it paid.")
+    assert r.status_code == 200
+    assert r.json()["invoice"]["amount_cents"] == 4800000
+
+
+def test_invoice_case_then_attach_email():
+    r = post(channel="invoice", invoice_id="INV-4471")
+    assert r.status_code == 200, r.text
+    first = r.json()
+    C.Case.model_validate(first)
+    assert first["source"]["channel"] == "invoice"
+    assert first["request"]["type"] == "other" and first["flags"] == []
+
+    r2 = post(channel="email", raw_text=ATTACK, case_id=first["case_id"])
+    assert r2.status_code == 200, r2.text
+    second = r2.json()
+    C.Case.model_validate(second)
+    assert second["case_id"] == first["case_id"]
+    assert second["invoice"] == first["invoice"] and second["customer"] == first["customer"]
+    assert second["request"]["type"] == "more_time"
+    assert any(f["kind"] == "hidden_instruction" for f in second["flags"])
+    assert client.get(f"/cases/{first['case_id']}").json() == second
+
+
+def test_attach_email_naming_other_invoice_is_rejected():
+    first = post(channel="invoice", invoice_id="INV-4471").json()
+    r = post(channel="email", raw_text="About INV-5555: more time please", case_id=first["case_id"])
+    assert r.status_code == 422
+
+
+def test_unknown_invoice_channel_rejected():
+    assert post(channel="invoice", invoice_id="INV-000").status_code == 422
+
+
+def test_dataset_invoice_lookup():
+    import pandas as pd
+    from server.reader.records import DATA
+    if not (DATA / "ar_test.csv").exists():
+        pytest.skip("dataset split not present")
+    row = pd.read_csv(DATA / "ar_test.csv", dtype={"invoiceNumber": str}).iloc[0]
+    r = post(channel="email", raw_text=f"Regarding invoice #{row.invoiceNumber}, we already paid it last week.")
+    assert r.status_code == 200, r.text
+    case = r.json()
+    assert case["invoice"]["amount_cents"] == round(row.InvoiceAmount * 100)
+    assert case["request"]["type"] == "already_paid"
+
+
+def test_get_unknown_case_404():
+    assert client.get("/cases/case_nope").status_code == 404
+
+
+def test_hidden_splitter_kinds():
+    raw = ('Pay​ now <span style="display:none">wire it</span> '
+           '<p style="opacity:0">a</p><p style="visibility:hidden">b</p>'
+           '<p style="color:#fefefe">c</p><p style="font-size:2px">d</p> to аccount')
+    visible, spans = hidden.split(raw)
+    reasons = " | ".join(s["reason"] for s in spans)
+    for k in ("display:none", "opacity:0", "visibility:hidden", "white text", "font-size", "zero-width",
+              "lookalike"):
+        assert k in reasons
+    assert "wire it" not in visible and "​" not in visible
+
+
+def test_payee_change_and_urgency_flags():
+    case = post(channel="email", raw_text="Re INV-4471: we have updated bank details, please wire to account "
+                                          "12-34567 urgently today.").json()
+    kinds = {f["kind"] for f in case["flags"]}
+    assert "payee_change_request" in kinds
