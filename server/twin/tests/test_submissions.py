@@ -134,7 +134,7 @@ def test_demo_reset_clears_intents_payments_submissions(real_reader, monkeypatch
     monkeypatch.setattr(signing, "PASSKEYS", {"cred_1": {"user": "cfo"}})
     client.post("/submissions", json={"raw_text": "Two more weeks on INV-4471 please"})
     r = client.post("/demo/anish/reset", json={}).json()
-    assert r == {"ok": True, "cleared": {"intents": 1, "payments": 1, "submissions": 1}}
+    assert r == {"ok": True, "cleared": {"intents": 1, "payments": 1, "submissions": 1, "calls": 0}}
     assert signing.INTENTS == {} and signing.SIGNATURES == {} and payments.PAYMENTS == {}
     assert client.get("/submissions").json()["n"] == 0
     assert signing.PASSKEYS == {"cred_1": {"user": "cfo"}}  # registered passkeys survive a reset

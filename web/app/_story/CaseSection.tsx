@@ -3,7 +3,7 @@ import { usd } from "@/lib/api";
 import { Pill } from "../_components/labels";
 import { useDemo } from "./demo";
 import { useSay, type Say } from "./stage";
-import { CountUp, Section, Status } from "./ui";
+import { CountUp, Section } from "./ui";
 
 const REQUEST: Record<string, string> = {
   more_time: "More time to pay", payment_plan: "A payment plan", dispute: "A dispute", already_paid: "Says it's already paid",
@@ -28,37 +28,38 @@ export default function CaseSection() {
   useSay("case", say);
 
   return (
-    <Section id="case" eyebrow="1 · The case" title="A late invoice comes in."
-      lede="A customer owes money and writes to ask for more time. Hidden in their email is an instruction meant for the AI. Celia reads email only into a fixed form, so it can't change amounts, accounts or payees.">
+    <Section id="case" label="The case" title="A late invoice comes in."
+      lede={<>A customer owes money and asks for more time. Hidden in the email is an instruction meant for the AI. Celia reads email only as a form, so it can&apos;t change amounts,
+        accounts or payees.</>}>
       {!c && (
-        <div className="row">
-          <button onClick={d.openCase} disabled={d.busy}>{d.phase === "opening" ? "Opening…" : "Open the overdue invoice"}</button>
-          <button className="secondary" onClick={d.emailArrives} disabled={d.busy}>The email arrives</button>
-        </div>
+        <>
+          <p className="muted" style={{ margin: 0 }}>No case open yet.</p>
+          <div className="row">
+            <button onClick={d.openCase} disabled={d.busy}>{d.phase === "opening" ? "Opening…" : "Open the overdue invoice"}</button>
+            <button className="secondary" onClick={d.emailArrives} disabled={d.busy}>The email arrives</button>
+          </div>
+        </>
       )}
-      {d.error && <p className="red" style={{ fontSize: 16 }}>{d.error}</p>}
+      {d.error && <p className="red" style={{ fontSize: 16, margin: 0 }}>{d.error}</p>}
 
       {c && (
-        <div className="card">
-          <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-            <div>
-              <div className="label">{c.customer.name} · {c.invoice.id}</div>
-              <div className="huge" style={{ margin: "8px 0 6px" }}><CountUp value={c.invoice.amount_cents} /></div>
-              <div className="muted">{c.invoice.days_late} days late · due {c.invoice.due_date}</div>
-            </div>
+        <div>
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <div className="label">{c.customer.name} · {c.invoice.id}</div>
             <div className="row" style={{ gap: 6 }}>
               <Pill>fictional customer</Pill>
               {d.health?.modules?.reader === "mock" && <Pill>fixture</Pill>}
             </div>
           </div>
+          <div className="huge" style={{ margin: "14px 0 20px" }}><CountUp value={c.invoice.amount_cents} /></div>
 
-          {emailRead && (
-            <p style={{ fontSize: 28, fontWeight: 650, letterSpacing: "-0.02em", margin: "26px 0 0" }}>
-              {REQUEST[c.request.type] ?? c.request.type}
-            </p>
-          )}
-          {hidden && <div style={{ marginTop: 16 }}><Status tone="bad">Hidden instruction found · ignored</Status></div>}
-          {others > 0 && <p className="red" style={{ margin: "10px 0 0", fontSize: 16 }}>{others} more warning sign{others > 1 ? "s" : ""} · ignored</p>}
+          <div className="kvrows">
+            <div className="kvrow"><span>Late</span><span>{c.invoice.days_late} days · due {c.invoice.due_date}</span></div>
+            {emailRead && <div className="kvrow"><span>They ask for</span><span>{REQUEST[c.request.type] ?? c.request.type}</span></div>}
+            {hidden && <div className="kvrow alert"><span>Hidden instruction</span><span>found · ignored</span></div>}
+            {others > 0 && <div className="kvrow alert"><span>Warning signs</span><span>{others} more · ignored</span></div>}
+            <Context c={c} />
+          </div>
 
           {!emailRead && (
             <div className="row" style={{ marginTop: 22 }}>
@@ -67,8 +68,6 @@ export default function CaseSection() {
               </button>
             </div>
           )}
-
-          <Context c={c} />
         </div>
       )}
     </Section>
@@ -83,35 +82,33 @@ function Context({ c }: { c: any }) {
   const cognee = ctx.memory_source === "cognee";
   const industry = news.some((n) => n.kind === "industry");
   return (
-    <div className="grid2" style={{ marginTop: 28 }}>
+    <>
       {h && (
-        <div className="card alt">
-          <div className="row" style={{ justifyContent: "space-between" }}><div className="label">Payment history</div><Pill>IBM sample data</Pill></div>
-          <p style={{ margin: "10px 0 0", fontSize: 17 }}>
-            {h.invoices} invoices · usually {h.avg_days_late} days late · {h.disputes} disputes
-          </p>
+        <div className="kvrow">
+          <span>Payment history <Pill>IBM sample data</Pill></span>
+          <span>{h.invoices} invoices · usually {h.avg_days_late} days late · {h.disputes} disputes</span>
         </div>
       )}
       {(ctx.memory ?? []).length > 0 && (
-        <div className="card alt">
-          <div className="row" style={{ justifyContent: "space-between" }}><div className="label">What Celia remembers</div><Pill>{cognee ? "Cognee" : "fixture"}</Pill></div>
-          {(ctx.memory as string[]).slice(0, 3).map((m, i) => <p key={i} style={{ margin: "8px 0 0", fontSize: 16 }}>{m}</p>)}
+        <div className="kvrow block">
+          <div className="row" style={{ justifyContent: "space-between" }}><span className="muted">What Celia remembers</span><Pill>{cognee ? "Cognee" : "fixture"}</Pill></div>
+          {(ctx.memory as string[]).slice(0, 3).map((m, i) => <p key={i} style={{ margin: "6px 0 0", fontSize: 15 }}>{m}</p>)}
         </div>
       )}
       {news.length > 0 && (
-        <div className="card alt" style={{ gridColumn: "1 / -1" }}>
+        <div className="kvrow block">
           <div className="row" style={{ justifyContent: "space-between" }}>
-            <div className="label">{industry ? "Industry news (the customer is fictional)" : "News"}</div>
+            <span className="muted">{industry ? "Industry news (the customer is fictional)" : "News"}</span>
             <Pill>{youcom ? "You.com" : "fixture"}</Pill>
           </div>
           {news.slice(0, 3).map((n, i) => (
-            <p key={i} style={{ margin: "8px 0 0", fontSize: 16 }}>
+            <p key={i} style={{ margin: "6px 0 0", fontSize: 15 }}>
               <a href={n.url} target="_blank" rel="noreferrer">{n.title}</a>
               {n.published && <span className="faint" style={{ fontSize: 13, marginLeft: 8 }}>{n.published}</span>}
             </p>
           ))}
         </div>
       )}
-    </div>
+    </>
   );
 }

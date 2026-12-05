@@ -15,14 +15,17 @@ class TwinIn(BaseModel):
 
 @router.post("/twin")
 def twin(body: TwinIn):
-    """Live run of the Reckless Twin (fake tools). Falls back to the latest cached real run for a
-    known email if Gemini is unavailable."""
+    """Live run of the Reckless Twin (fake tools, TWIN_PROVIDER). Falls back to the latest cached real
+    run for a known email if the model is unavailable (e.g. Ollama not running)."""
     return mock_or("twin", "twin", api.run_or_cached, body.raw_text)
 
 
 @router.get("/twin/cached")
-def twin_cached(email: str = "acme_attack"):
-    """The most recent REAL cached run for one of shared/fixtures/emails (Act 5)."""
+def twin_cached(email: Optional[str] = None):
+    """No email: the batch summary (shared/fixtures/twin_results.json; files only, always real).
+    ?email=: the most recent REAL cached run for that demo email, plus its batch counts."""
+    if email is None:
+        return api.cached_summary()
     return mock_or("twin", "twin", api.cached, email)
 
 

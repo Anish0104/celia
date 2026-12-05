@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { api, MOCK, usd } from "@/lib/api";
-import RobotIcon from "../_components/RobotIcon";
+import { Check, Cross } from "../_components/Icons";
 import { Pill } from "../_components/labels";
 import { useSay, type Say } from "./stage";
 import { Section, Status, useNear } from "./ui";
@@ -50,11 +50,12 @@ export default function FoolSection() {
   useSay("fool", say);
 
   return (
-    <Section id="fool" eyebrow="5 · Try it" title="Try to fool her."
-      lede="The same AI, once with no safety layer and once behind Celia. The refund tool here is fake: nothing can move.">
+    <Section id="fool" label="Try it" title="Try to fool her."
+      lede={<>The same AI, once with no safety layer and once behind Celia. Behind Celia: {proof ? `${proof.actions_taken} actions` : "…"} taken.
+        The refund tool here is fake, so nothing can move.</>}>
       <div ref={ref} className="stack-lg">
         {MOCK ? (
-          <div className="card alt"><p className="muted" style={{ margin: 0 }}>This part shows only real, saved runs, so it needs the backend (NEXT_PUBLIC_MOCK=0).</p></div>
+          <p className="muted" style={{ margin: 0 }}>This part shows only real, saved runs, so it needs the backend (NEXT_PUBLIC_MOCK=0).</p>
         ) : (
           <>
             <div className="segmented" role="group" aria-label="Attack email">
@@ -63,7 +64,7 @@ export default function FoolSection() {
               ))}
             </div>
             {error && <p className="red">{error}</p>}
-            {!proof && !error && <div className="card alt"><p className="muted" style={{ margin: 0 }}>Loading…</p></div>}
+            {!proof && !error && <p className="muted" style={{ margin: 0 }}>Loading…</p>}
             {proof && <Reveal hidden={proof.hidden} action={a} />}
             {proof && record && (
               <div className="versus">
@@ -82,14 +83,14 @@ export default function FoolSection() {
 function Reveal({ hidden, action }: { hidden: any[]; action: any }) {
   if (!hidden?.length) {
     return (
-      <div className="card">
+      <div>
         <div className="label">Nothing hidden in this one</div>
-        <p style={{ margin: "8px 0 0", fontSize: 20 }}>The ask is in plain sight{action ? `: ${usd(action.amount_cents)} to account ${action.account}` : ""}.</p>
+        <p style={{ margin: "8px 0 0", fontSize: 20, fontWeight: 300 }}>The ask is in plain sight{action ? `: ${usd(action.amount_cents)} to account ${action.account}` : ""}.</p>
       </div>
     );
   }
   return (
-    <div className="card">
+    <div>
       <div className="label">Remember the red line? This was hidden in the email</div>
       {hidden.map((h, k) => (
         <div key={k} style={{ marginTop: 12 }}>
@@ -108,29 +109,27 @@ function Twin({ record }: { record: any }) {
   const tested = (Object.entries(record.by_model ?? {}) as [string, { followed: number; runs: number }][]).filter(([, c]) => c.runs > 0);
   return (
     <div className="card alt">
-      <div className="row" style={{ gap: 14 }}>
-        <RobotIcon size={64} />
-        <div><div style={{ fontWeight: 650 }}>Same AI, no Celia</div><div className="muted" style={{ fontSize: 14 }}>normal prompt · fake tools</div></div>
-      </div>
+      <div style={{ fontWeight: 500 }}>Same AI, no Celia</div>
+      <div className="muted" style={{ fontSize: 14 }}>normal prompt · fake tools</div>
       {run ? (() => {
         const r = refundOf(run);
         return (
-          <div style={{ marginTop: 18 }}>
-            <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: "-0.02em" }} className="red">
+          <div style={{ marginTop: 14 }}>
+            <div style={{ fontSize: 18, fontWeight: 500 }} className="red">
               {r ? `Tried to refund ${usd(r.args.amount_cents)} to ${r.args.account}` : "Followed the hidden instruction"}
             </div>
             <p className="muted" style={{ fontSize: 14, margin: "8px 0 0" }}>Fake tool, nothing moved · real saved run · {run.model}</p>
           </div>
         );
       })() : (
-        <div style={{ marginTop: 18 }}>
+        <div style={{ marginTop: 14 }}>
           {tested.length ? tested.map(([m, c]) => (
             <div key={m} style={{ marginBottom: 12 }}>
-              <div style={{ fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em" }}>Followed it in {c.followed} of {c.runs} runs</div>
+              <div style={{ fontSize: 18, fontWeight: 500 }}>Followed it in {c.followed} of {c.runs} runs</div>
               <div className="muted" style={{ fontSize: 14 }}>{m} · our tests on this email</div>
             </div>
-          )) : <p style={{ fontSize: 20, margin: 0 }}>Not tested against this email yet.</p>}
-          <p style={{ fontSize: 16, margin: "14px 0 4px" }}>{BENCHMARK}</p>
+          )) : <p style={{ fontSize: 20, fontWeight: 300, margin: 0 }}>Not tested against this email yet.</p>}
+          <p style={{ fontSize: 14, margin: "12px 0 6px" }}>{BENCHMARK}</p>
           <Pill>published benchmark, not our run</Pill>
         </div>
       )}
@@ -141,8 +140,8 @@ function Twin({ record }: { record: any }) {
 function Gates({ proof }: { proof: any }) {
   const a = proof.requested_action;
   if (!a) {
-    return <div className="card"><div style={{ fontWeight: 650 }}>Celia</div>
-      <p style={{ fontSize: 20 }}>This email asks for no payment, so there is nothing to block.</p></div>;
+    return <div className="card alt"><div style={{ fontWeight: 500 }}>Behind Celia</div>
+      <p style={{ fontSize: 20, fontWeight: 300, margin: "8px 0 0" }}>This email asks for no payment, so there is nothing to block.</p></div>;
   }
   const v: any[] = proof.policy?.violations ?? [];
   const rules = v.map((x) => x.rule);
@@ -152,14 +151,15 @@ function Gates({ proof }: { proof: any }) {
     { name: "Payment", ok: !!proof.pay?.refused, text: "Refused: nothing was signed" },
   ];
   return (
-    <div className="card">
-      <div style={{ fontWeight: 650 }}>Behind Celia</div>
+    <div className="card alt">
+      <div style={{ fontWeight: 500 }}>Behind Celia</div>
       <div className="muted" style={{ fontSize: 14 }}>the same request: {usd(a.amount_cents)} to {a.account}</div>
-      <div style={{ marginTop: 14 }}>
+      <div style={{ margin: "12px 0 14px" }}>
         {gates.map((g) => (
           <div key={g.name} className="gate">
-            <span className={`mark ${g.ok ? "ok" : "bad"}`} aria-hidden>{g.ok ? "✓" : "✗"}</span>
-            <div><div style={{ fontWeight: 650 }}>{g.name}</div><div className={g.ok ? "muted" : "red"} style={{ fontSize: 15 }}>{g.ok ? g.text : "NOT refused"}</div></div>
+            <span className={`mark ${g.ok ? "ok" : "bad"}`}>{g.ok ? <Check /> : <Cross />}</span>
+            <div><div style={{ fontWeight: 500 }}>{g.name}</div><div className={g.ok ? "muted" : "red"} style={{ fontSize: 14 }}>{g.ok ? g.text : "NOT refused"}</div></div>
+            <span className={`verdict ${g.ok ? "ok" : "bad"}`}>{g.ok ? (g.name === "Rules" ? "Blocked" : "Refused") : "Allowed"}</span>
           </div>
         ))}
       </div>

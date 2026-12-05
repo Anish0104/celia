@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import Celia from "../_components/Celia";
+import TrustRings from "../_components/TrustRings";
 import type { Mood } from "@/lib/celia";
 
 // The story's stage: one Celia, sticky beside the sections. Each section says what she should look
@@ -82,19 +83,21 @@ export function useSay(id: SectionId, say: Say) {
   useEffect(() => { report(id, say); }, [id, say.mood, say.line, say.sub, say.tier, report]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-function useNarrow() {
+export function useNarrow(query = "(max-width: 960px)") {
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
-    const m = window.matchMedia("(max-width: 960px)");
+    const m = window.matchMedia(query);
     const on = () => setNarrow(m.matches);
     on();
     m.addEventListener("change", on);
     return () => m.removeEventListener("change", on);
-  }, []);
+  }, [query]);
   return narrow;
 }
 
-/** The sticky Celia and her speech bubble. On narrow screens she floats small in the corner. */
+const STAGE_PX = 240;
+
+/** The sticky Celia and her line. On narrow screens she floats small (72px) in the corner. */
 export function StageCelia({ fallbackTier }: { fallbackTier?: number | null }) {
   const { active } = useStage();
   const says = useContext(StageSays);
@@ -102,9 +105,12 @@ export function StageCelia({ fallbackTier }: { fallbackTier?: number | null }) {
   const say = says[active] ?? says.intro ?? { mood: "idle" as Mood, line: "" };
   const tier = say.tier ?? fallbackTier ?? 0;
   return (
-    <aside className="story-aside" aria-live="polite">
+    <aside className={`story-aside ${active === "intro" ? "away" : ""}`} aria-live="polite">
       <div className="sticky">
-        <Celia mood={say.mood} tier={tier} size={narrow ? "small" : 250} />
+        <div className="who">
+          {!narrow && <TrustRings tier={tier} size={STAGE_PX} />}
+          <Celia mood={say.mood} tier={tier} size={narrow ? 72 : STAGE_PX} />
+        </div>
         <AnimatePresence mode="wait">
           {say.line && (
             <motion.div key={say.line} className="bubble" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}

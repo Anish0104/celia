@@ -45,9 +45,9 @@ export default function ApproveLatest() {
   if (!intent)
     return (
       <div className="phone">
-        <div style={{ textAlign: "center", paddingTop: 40 }}>
-          <div style={{ display: "grid", placeItems: "center" }}><Celia mood="sleepy" tier={tier} size={180} /></div>
-          <h1 style={{ fontSize: 34, margin: "18px 0 8px" }}>Nothing to approve</h1>
+        <div style={{ textAlign: "center", paddingTop: 24 }}>
+          <div className="phone-celia"><Celia mood="sleepy" tier={tier} size={120} /></div>
+          <h1 style={{ fontSize: 40, fontWeight: 300, margin: "8px 0 12px" }}>Nothing to approve</h1>
           <p className="muted" style={{ marginTop: 0 }}>I&apos;ll ask you here when something is over my limit.</p>
           {error && <p className="red">{error}</p>}
         </div>

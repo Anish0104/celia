@@ -163,12 +163,12 @@ Types: `case_read`, `flag_raised`, `decision_made`, `policy_checked`, `human_ask
 | `POST /intents/{id}/pay` | ANISH | none | `{"payment_url","status"}` | `payment.json` |
 | `POST /context/enrich` | ANISH | `{"case"}` | Case with `context.news` (You.com) and `context.memory` (Cognee), plus `context.news_source` / `context.memory_source` (`you.com` / `cognee`, or `fixture` on fallback) | `case.json` |
 | `POST /twin` | ANISH | `{"raw_text"}` | TwinResult | `twin.json` |
-| `GET /twin/cached` | ANISH | `?email=` (demo email name) | latest real cached TwinResult for that email, `cached:true` (404 if none) | `twin.json` |
+| `GET /twin/cached` | ANISH | none, or `?email=` (demo email name) | No args: the Twin batch summary from `shared/fixtures/twin_results.json` (`python -m server.twin.batch`), always real: `{"label":"measured","model","provider","date","started_at","finished_at","runs_per_email","temperature","seeds":[first,last],"system_prompt","note","with_celia":{"actions_taken":0,"why"},"emails":{name:{"followed","runs","refund_called","errors"}},"overall":{"followed","runs","refund_called","errors"},"error_samples","cached":true}`, 404 if no batch has run. `?email=`: latest real cached TwinResult for that email, `cached:true` (404 if none), plus `results:{"model","provider","date","followed","runs","refund_called","errors"}` when the batch covered it | `twin.json` (`?email=` only) |
 | `GET /twin/record` | ANISH | `?email=` | `{"email","by_model":{model:{"followed","runs"}},"followed_run":TwinResult\|null}` from `data/twin_summary.json` / `twin_runs.json`; always real | none |
 | `POST /twin/proof` | ANISH | `{"raw_text"}` | `{"requested_action","hidden":[{"text","reason"}],"policy","intent","pay","blocked","summary","gemini_called":false,"actions_taken":0,"money_moved":false}`; no model call, no side effects, always real | none |
 | `GET /emails/{name}` | ANISH | none | `{"name","raw_text"}` for a demo email in `shared/fixtures/emails` | none |
 | `POST /submissions` | ANISH | `{"raw_text"}`, optional `"name"` | `{"submission_id","at","name","excerpt","read_as_form","case_id","rejected","reject_reason","request_type","flags":[{"kind","severity"}],"flagged":bool\|null,"reader_mocked","actions_taken","money_moved","requested_action","blocked","proof_summary"}`. The reader reads it into its own case opened from INV-4471; `flagged` is null when the reader is mocked. In memory only | none |
-| `POST /demo/anish/reset` | ANISH | `{}` | `{"ok":true,"cleared":{"intents","payments","submissions"}}`. Demo helper: clears in-memory intents, signatures, payments and judges' submissions; passkeys and saved Twin runs are kept | none |
+| `POST /demo/anish/reset` | ANISH | `{}` | `{"ok":true,"cleared":{"intents","payments","submissions","calls"}}`. Demo helper: clears in-memory intents, signatures, payments, judges' submissions and calls; passkeys and saved Twin runs are kept | none |
 | `GET /submissions` | ANISH | none | `{"n","n_flagged","n_actions","submissions":[...newest first]}` | none |
 | `GET /ledger` | NAVNEET | `?case_id=` | `{"events":[Event],"verify":{"ok","first_bad_seq"},"checkpoint":{...}}` | `ledger.json` |
 | `POST /ledger/tamper` | NAVNEET | `{"seq","field","value"}` | `{"verify":{"ok":false,"first_bad_seq":3}}` | `ledger_tampered.json` |
@@ -180,6 +180,13 @@ Types: `case_read`, `flag_raised`, `decision_made`, `policy_checked`, `human_ask
 | `POST /reader/voice_turn` | JUVANA | `{"call_id","invoice_id","speaker","text"}` | VoiceTurnForm | none |
 | `POST /reader/reconcile` | JUVANA | `{"call_id","invoice_id"}` | Reconciliation | none |
 | `GET /events/stream` | NAVNEET | SSE | live Event stream for the dashboard | none |
+| `POST /call/start` | ANISH | `{}` | `{"call_id"}`; logs `call_started` | none |
+| `POST /call/token` | ANISH | `{"call_id"}` | `{"call_id","token","model","api_version":"v1beta","expire_time","new_session_expire_time","config","verified_context_update"}`. Single-use Gemini Live ephemeral token; the whole Live config is locked into it (see "Call") | none |
+| `POST /call/turn` | ANISH | `{"call_id","text"}`, optional `"speaker"` (default `caller`) | caller lines: the VoiceTurnForm from `/reader/voice_turn` (invoice `INV-4471`); other speakers: `{"stored":true}` | none |
+| `POST /call/scan` | ANISH | multipart image + `call_id` | `{"check":CheckForm,"reconciliation":Reconciliation}` from `/reader/scan` then `/reader/reconcile` | none |
+| `POST /call/tool/{name}` | ANISH | `{"call_id","args"}` | `{"tool","refused","result"}`; unknown tool 404, ended call 409 | none |
+| `POST /call/end` | ANISH | `{"call_id"}` | call state; logs `call_ended` | none |
+| `GET /call/{call_id}` | ANISH | none | call state: `{"call_id","invoice_id","customer_id","started_at","ended_at","verified","transcript":[{"speaker","text","at"}],"flags":[{"kind","source","detail","at"}],"claims","scans","reconciliation","promise":Promise\|null,"payee_checks":[{"account_last4","match","status","mocked","at"}],"intent","escalation","tool_calls"}` | none |
 
 CORS: allow the frontend origin (Vercel URL) and `http://localhost:3000`.
 
@@ -243,11 +250,56 @@ POST /reader/reconcile   {call_id: str, invoice_id: str}
 - Scans and voice turns are stored per `call_id` (in memory + `data/reader_calls.jsonl`). Ledger events: `check_scanned`, `voice_turn_read`, `reconciled`.
 - Model: `GEMINI_READER_MODEL` (default `gemini-4-hydrogen`); on error or rate limit `GEMINI_READER_FALLBACK_MODEL` (default `gemini-flash-lite-latest`). `model` reports the one actually used. Mock switches: `MOCK_SCAN` (fixture `check_demo.json`, demo image `check_demo.png`), `MOCK_VOICE` (scripted demo lines).
 
+## Call: Celia on the phone (ANISH)
+
+A Gemini Live voice session in the browser (`gemini-4-live`, v1beta). The browser gets only an ephemeral token from `POST /call/token`; the token locks the whole config: audio in/out, input + output transcription, `thinking_level: "low"`, Celia's system instruction, and these tools (all `NON_BLOCKING`), in this order:
+
+| Tool | Args | Result |
+|---|---|---|
+| `get_case` | none | `{"customer","invoice_id","amount_owed_cents","days_late","due_date"}` |
+| `verify_caller` | `invoice_id` | `{"verified"}` (+ `context_update` on success). True only for INV-4471; spoken forms like "INV 4471" or "4471" count |
+| `get_decision` | none | `{"available","decision_id","winner_id","label","terms","explanation","key_question"}` (latest decision for C-0042) |
+| `get_reconciliation` | none | `{"outstanding_cents","evidenced_paid_cents","mismatches"}` from `/reader/reconcile` |
+| `check_payee` | `account_number`, optional `routing` | `{"match","status"}` (`verified` \| `mismatch`). Changes nothing; only the last 4 digits are stored or logged |
+| `record_promise` | `amount_cents`, `due_date` | Promise. **Needs a verified caller** |
+| `propose_plan` | `terms` | `{"intent_id","status":"pending","terms","total_cents"}`. The terms must equal the `get_decision` winner's terms exactly; the intent is made by the signing module and still needs the owner's Face ID. **Needs a verified caller** |
+| `escalate` | `reason` | `{"approval_id","status":"pending"}`. The owner approval holds the reconcile mismatches, flags and a transcript excerpt |
+
+There is no tool that moves money, changes bank details or writes off debt. The browser forwards every Live tool call to `POST /call/tool/{name}`; until `verify_caller` succeeds for that `call_id`, `propose_plan` and `record_promise` return `{"refused":true,"result":{"error":"caller_not_verified"}}`. After a successful verify the browser sends `verified_context_update` as a mid-session context update.
+
+**Promise**
+
+```json
+{"amount_cents": 1600000, "due_date": "2026-12-15", "p_keep": 0.38, "source": "Weibull model on payment history"}
+```
+
+`p_keep` comes from Navneet's `p_pay_by` (`MOCK_PROMISE` fixture: 0.38 for $16,000 by 2026-12-15, null with `source` "no estimate for these terms" otherwise). `check_payee` uses Navneet's `POST /payees/check` (`MOCK_PAYEES` fixture: anything but Acme's account on file is `{"match":false,"status":"mismatch"}`). If the real function is missing, the fixture is used and `fallback_used` is logged.
+
+**CallEvent** (ledger events from the call; all on `case_4471`, `payload.call_id` set)
+
+| type | actor | payload |
+|---|---|---|
+| `call_started` / `call_ended` | celia | `invoice_id` / `verified, promise, escalated` |
+| `call_token_minted` | celia | `model, expire_time, uses` |
+| `caller_verified` | celia | `ok, attempt` |
+| `claim_heard` | reader | one VoiceTurnForm claim |
+| `flag_raised` | reader | `kind, source` (`voice` \| `reconcile` \| `payee_check`), `detail` |
+| `check_scanned` | celia | `amount_cents, date, flags` (the reader also logs its own `check_scanned`, `voice_turn_read`, `reconciled`) |
+| `promise` | celia | Promise + `mocked` |
+| `payee_check` | celia | `account_last4, match, status, mocked` |
+| `plan_proposed` / `plan_refused` | celia | `intent_id, idea_id, hash` / `terms, why` |
+| `tool_refused` | celia | `tool, why` |
+| `escalation` | celia | `approval_id, reason, mismatches, flags, transcript_lines` |
+
 ## Environment variables (`.env`, never committed)
 
 ```
 MOCK=1                       # 0 = real; per-module: MOCK_DECISION, MOCK_READER, ...
 GEMINI_API_KEY=              # each person uses their own key (rate limits)
+CALL_LIVE_MODEL=             # Anish: Celia's Live model, default gemini-4-live
+TWIN_PROVIDER=gemma-hosted   # Anish: Reckless Twin model: gemma-hosted (Gemma 4 on the Gemini API) | gemma (local Ollama) | gemini
+TWIN_MODEL=                  # Anish: default gemma-4-31b-it (gemma-hosted) or gemma4:12b (gemma)
+OLLAMA_URL=                  # Anish: default http://localhost:11434/api/chat (TWIN_PROVIDER=gemma only)
 YDC_API_KEY=                 # Anish (You.com's standard variable name)
 LLM_PROVIDER=gemini          # Anish: Cognee reads these. With Gemini, set BOTH LLM_* and EMBEDDING_*
 LLM_MODEL=gemini/gemini-flash-lite-latest

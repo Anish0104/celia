@@ -10,15 +10,14 @@ export const MOOD_TEXT: Record<Mood, string> = {
   sleepy: "resting",
 };
 
-/** Body tint per mood (pearl white at rest). */
+/** Body tint per mood: pearl at rest, a faint wash of colour for each mood. */
 export const TINT: Record<Mood, string> = {
-  idle: "#f6f4f1", thinking: "#eef1fb", asking: "#ffe2b3", blocked: "#ffd0d4", signed: "#d6f5e3", sleepy: "#ecebf1",
+  idle: "#f4f4f8", thinking: "#eeeffb", asking: "#fff3e2", blocked: "#fbeaee", signed: "#eaf7ef", sleepy: "#efeff4",
 };
-/** Glow colour per mood (used in dark mode and for the halo). */
+/** Glow per mood (stronger in dark mode). */
 export const GLOW: Record<Mood, string> = {
-  idle: "#cfd8ff", thinking: "#9fb6ff", asking: "#ffb340", blocked: "#ff6961", signed: "#30d158", sleepy: "#a1a1c6",
+  idle: "#b9b0ff", thinking: "#8c84f5", asking: "#f7b2fb", blocked: "#e79ab0", signed: "#9be3b5", sleepy: "#b8b8d6",
 };
-export const RING = "#2997ff";
 
 export function celiaLabel(mood: Mood, tier: number) {
   const rings = tier <= 0 ? "no trust rings yet" : `${tier} trust ring${tier > 1 ? "s" : ""}`;

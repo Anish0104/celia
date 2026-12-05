@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, usd } from "@/lib/api";
 import { Pill } from "../_components/labels";
+import { useDemo } from "./demo";
 import LimitChart, { EVENT_STYLE } from "./LimitChart";
 import { useSay, type Say } from "./stage";
 import { Section, Status, useNear } from "./ui";
@@ -16,6 +17,7 @@ const MISS_HOLD_MS = 2500;
 
 export default function TrustSection() {
   const [ref, near] = useNear<HTMLDivElement>();
+  const { loadTrust } = useDemo(); // keeps the hero's trust rings in step with live trust
   const [bt, setBt] = useState<any>(null);
   const [error, setError] = useState("");
   const [i, setI] = useState(-1);
@@ -57,6 +59,7 @@ export default function TrustSection() {
     try {
       const t = await api("/trust/seed", { method: "POST", body: SEED });
       const k = t?.seeded_from?.replay_steps;
+      loadTrust();
       if (t?.pending_promotion && typeof k === "number" && k >= 1) { setSeeded(t); setPauseAt(k - 1); return; }
       setSeedNote("Live trust wasn't left with a pending request, so her question uses the recorded replay.");
     } catch (e: any) {
@@ -77,6 +80,7 @@ export default function TrustSection() {
     if (yes) {
       try {
         const t = await api("/trust/promotion/approve", { method: "POST", body: {} });
+        loadTrust();
         setAnswer({ ok: true, text: `Approved. Live trust is now tier ${t.tier}${t.ceiling_cents != null ? `, up to ${usd(t.ceiling_cents)}` : ""}.` });
       } catch (e: any) {
         setAnswer({ ok: true, text: e instanceof ApiError && (e.status === 409 || e.status === 422)
@@ -118,17 +122,17 @@ export default function TrustSection() {
   useSay("trust", say);
 
   return (
-    <Section id="trust" eyebrow="4 · Trust" title="Trust is earned."
-      lede="Celia's limit grows only when her forecasts come true, and shrinks when they don't. Here is a fast replay on invoices she never trained on.">
+    <Section id="trust" label="Trust" title="Trust is earned." more="One miss halves her limit."
+      lede={<>Her limit grows only when her forecasts come true. Here is a fast replay on invoices she never trained on.</>}>
       <div ref={ref} className="stack-lg">
         {error && <p className="red">{error}</p>}
-        {!bt && !error && <div className="card alt"><p className="muted" style={{ margin: 0 }}>Loading the replay…</p></div>}
+        {!bt && !error && <p className="muted" style={{ margin: 0 }}>Loading the replay…</p>}
         {bt && (
           <>
             <div className="card">
               <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
                 <div>
-                  <div className="row" style={{ gap: 8 }}><div className="label">Her limit</div><Pill tone="amber">{bt.label ?? "replay on held-out data"}</Pill></div>
+                  <div className="row" style={{ gap: 8 }}><div className="label">Her limit</div><Pill>{bt.label ?? "replay on held-out data"}</Pill></div>
                   <div className="huge" style={{ marginTop: 8 }}>{cur ? usd(cur.limit_cents) : "—"}</div>
                   <div className="muted" style={{ fontSize: 15 }}>{cur ? `${cur.t} · step ${i + 1} of ${n}` : `${n} steps`}</div>
                 </div>
@@ -137,7 +141,7 @@ export default function TrustSection() {
                 </button>
               </div>
               <div style={{ marginTop: 12 }}><LimitChart steps={steps} upTo={i} /></div>
-              <div className="row muted" style={{ fontSize: 13 }}>
+              <div className="row muted" style={{ fontSize: 14 }}>
                 {Object.entries(EVENT_STYLE).map(([k, s]) => <span key={k}><span style={{ color: s.color }}>{s.shape}</span> {s.label}</span>)}
               </div>
             </div>
@@ -145,15 +149,19 @@ export default function TrustSection() {
             {seedNote && <p className="muted" style={{ fontSize: 15, margin: 0 }}>{seedNote}</p>}
 
             {ask != null && promo && (
-              <div className="card" style={{ border: "1px solid var(--amber)" }}>
-                <div className="label">Celia asks</div>
-                <div style={{ fontSize: 34, fontWeight: 700, letterSpacing: "-0.025em", margin: "8px 0 4px" }}>May I handle up to {usd(promo.proposed)}?</div>
-                <p className="muted" style={{ margin: 0, fontSize: 16 }}>
-                  Tier {promo.from} → {promo.to} · {live ? "a live request, seeded from the replay" : "from the recorded replay"}
-                </p>
-                <div className="row" style={{ marginTop: 16 }}>
-                  <button className="go" onClick={() => respond(true)}>Yes</button>
-                  <button className="secondary" onClick={() => respond(false)}>No</button>
+              <div className="card alt">
+                <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+                  <div>
+                    <div className="label">Celia asks</div>
+                    <div style={{ fontSize: 22, fontWeight: 400, letterSpacing: "-0.01em", margin: "4px 0 2px" }}>May I handle up to {usd(promo.proposed)}?</div>
+                    <p className="muted" style={{ margin: 0, fontSize: 15 }}>
+                      Tier {promo.from} → {promo.to} · {live ? "a live request, seeded from the replay" : "from the recorded replay"}
+                    </p>
+                  </div>
+                  <div className="row" style={{ gap: 8 }}>
+                    <button className="secondary" onClick={() => respond(false)}>Not yet</button>
+                    <button onClick={() => respond(true)}>Allow</button>
+                  </div>
                 </div>
               </div>
             )}
@@ -167,7 +175,7 @@ export default function TrustSection() {
 
             {improvement != null && (
               <div className="card alt">
-                <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: "-0.02em" }}>
+                <div style={{ fontSize: 18, fontWeight: 500 }}>
                   {improvement > 0 ? `Her forecasts are ${improvement}% more accurate than the baseline.` : `Her forecasts are not yet better than the baseline.`}
                 </div>
                 <p className="muted" style={{ margin: "6px 0 0", fontSize: 14 }}>

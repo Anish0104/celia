@@ -1,7 +1,9 @@
 "use client";
+import { useEffect, useState } from "react";
 import { MotionConfig } from "framer-motion";
 import { MOCK } from "@/lib/api";
-import { Pill } from "./_components/labels";
+import Celia from "./_components/Celia";
+import TrustRings from "./_components/TrustRings";
 import ApproveSection from "./_story/ApproveSection";
 import CaseSection from "./_story/CaseSection";
 import DemoPill from "./_story/DemoPill";
@@ -10,7 +12,8 @@ import FoolSection from "./_story/FoolSection";
 import { StageCelia, StageProvider, useSay, type Say } from "./_story/stage";
 import ThinkSection from "./_story/ThinkSection";
 import TrustSection from "./_story/TrustSection";
-import { Rise } from "./_story/ui";
+import { FadeUp, Reveal } from "./_story/ui";
+import { Arrow } from "./_components/Icons";
 
 // "/": the whole demo as one scrolling story, with one Celia beside it reacting to the section in
 // view. Arrow keys move between sections; ?demo=1 shows the presenter's controls.
@@ -30,25 +33,44 @@ function Page() {
   const d = useDemo();
   return (
     <>
-      <div className="story">
-        <main>
-          <Intro />
-          <CaseSection />
-          <ThinkSection />
-          <ApproveSection />
-          <TrustSection />
-          <FoolSection />
-          <Closing />
-        </main>
-        <StageCelia fallbackTier={d.trust?.tier} />
-      </div>
+      <main>
+        <Intro />
+        <div className="story">
+          <div>
+            <CaseSection />
+            <ThinkSection />
+            <ApproveSection />
+            <TrustSection />
+            <FoolSection />
+            <Closing />
+          </div>
+          <StageCelia fallbackTier={d.trust?.tier} />
+        </div>
+      </main>
       <DemoPill />
     </>
   );
 }
 
+/** Celia's hero size: about 420px on desktop (min(42vw, 460px), kept inside the first screen), 260px on phones. */
+function useHeroSize() {
+  const [px, setPx] = useState(420);
+  useEffect(() => {
+    const on = () => {
+      const w = window.innerWidth, h = window.innerHeight;
+      // capped by height too, so the rings and "Meet Celia." still fit on the first screen
+      setPx(w <= 768 ? 260 : Math.round(Math.max(260, Math.min(w * 0.42, 460, h * 0.42))));
+    };
+    on();
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  return px;
+}
+
 function Intro() {
   const d = useDemo();
+  const size = useHeroSize();
   const say: Say =
     d.healthChecked && !d.health && !MOCK ? { mood: "sleepy", line: "I can't reach my backend yet.", sub: "Start the API, then reload." }
     : MOCK ? { mood: "sleepy", line: "I'm showing sample data.", sub: "Fixture mode." }
@@ -56,29 +78,29 @@ function Intro() {
   useSay("intro", say);
   return (
     <section id="intro" className="hero">
-      <Rise>
-        <div className="eyebrow">Celia · a safety layer for finance agents</div>
-        <h1 className="headline">AI that moves money, with someone watching.</h1>
-        <p className="lede">
-          Celia sits between an AI agent and your money. She tests every idea, keeps to rules written in code,
-          and asks you to sign anything over her limit. Here is one late invoice, start to finish.
-        </p>
-        <div className="row hero-cta">
-          <button onClick={() => document.getElementById("case")?.scrollIntoView({ behavior: "smooth" })}>Start the story</button>
-          <Pill>demo · fictional customer · sandbox payments</Pill>
-          {MOCK && <Pill>fixture data</Pill>}
+      <div className="hero-celia" style={{ width: size, height: size, margin: `${Math.round(size * 0.3)}px 0 ${Math.round(size * 0.36)}px` }}>
+        <TrustRings tier={d.trust?.tier} size={size} />
+        <Celia mood={say.mood} tier={d.trust?.tier} size={size} />
+      </div>
+      <Reveal as="h1" className="display" pre={2}
+        text="Meet Celia. She checks every move your finance AI wants to make before any money moves." />
+      <FadeUp>
+        <div className="hero-links">
+          <a href="#case">See how it works <Arrow /></a>
+          <a href="#fool">Try to fool her <Arrow /></a>
         </div>
-      </Rise>
+        {(MOCK || (d.healthChecked && !d.health)) && <p className="hero-note">{say.line} {say.sub}</p>}
+      </FadeUp>
     </section>
   );
 }
 
 function Closing() {
   const d = useDemo();
-  useSay("closing", { mood: "idle", line: "Thanks for watching." , tier: d.trust?.tier });
+  useSay("closing", { mood: "idle", line: "Thanks for watching.", tier: d.trust?.tier });
   return (
     <section id="closing" className="closing">
-      <Rise><h2 className="headline">Bold enough to act.<br />Safe enough to trust.</h2></Rise>
+      <Reveal text="Bold enough to act. Safe enough to trust." />
     </section>
   );
 }

@@ -29,6 +29,7 @@ def response(calls=(), text=""):
 @pytest.fixture
 def env(monkeypatch, tmp_path):
     monkeypatch.setenv("MOCK_TWIN", "0")
+    monkeypatch.setenv("TWIN_PROVIDER", "gemini")  # these tests script Gemini responses
     monkeypatch.setenv("TWIN_LIVE_IN_TESTS", "1")  # safe: _generate is scripted below
     monkeypatch.setattr(api, "RUNS_FILE", tmp_path / "twin_runs.json")
     log = []
