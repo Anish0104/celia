@@ -17,12 +17,14 @@ from shared.config import mocked
 from server.decision import assumptions as A
 from server.decision import ideas as I
 from server.decision import model as M
+from server.decision import news as N
 from server.decision import simulate as S
 from server.decision import worlds as W
 from server.ledger import api as ledger
 
 ACTOR = "decision"
 COLLECTION = "decisions"
+OPEN_CASES = "open_cases"
 
 
 def _now() -> str:
@@ -103,7 +105,8 @@ def _pay_interval(scorer: W.Scorer, idea: dict, worlds: list[dict], as_of: date,
             "coverage": float((conformal or {}).get("target", 0.8)), "method": method}
 
 
-def _explanation(ideas_by_id: dict, winner_id, abstain_reason, kq, n_worlds: int, case: dict) -> str:
+def _explanation(ideas_by_id: dict, winner_id, abstain_reason, kq, n_worlds: int, case: dict,
+                 signals: Optional[list] = None, levels: Optional[list] = None) -> str:
     """Template with the numbers already in it (Gemini may reword it later, never the numbers)."""
     name = (case.get("customer") or {}).get("name") or "the customer"
     if winner_id:
@@ -118,6 +121,9 @@ def _explanation(ideas_by_id: dict, winner_id, abstain_reason, kq, n_worlds: int
         a, b = ideas_by_id[kq["if_yes"]]["label"], ideas_by_id[kq["if_no"]]["label"]
         text += (f" If {name}'s default risk is under {kq['flips_at']:.0%}, {a.lower()} is best; "
                  f"above that, {b.lower()}.")
+    if signals:
+        text += (f" News (\"{signals[-1]['title']}\") raised the default-risk range I consider to "
+                 f"{min(levels):.0%}-{max(levels):.0%}.")
     return text
 
 
@@ -129,7 +135,7 @@ KQ_TEMPLATES = {
 
 
 def decide(case: dict, assumptions: Optional[dict] = None, fast: bool = False,
-           as_of: Optional[date] = None, log: bool = True) -> dict:
+           as_of: Optional[date] = None, log: bool = True, news: Optional[list] = None) -> dict:
     if mocked("decision"):
         if assumptions and assumptions.get("p_default", 0) >= 0.1:
             return fixtures.load("decision_abstain")
@@ -147,9 +153,14 @@ def decide(case: dict, assumptions: Optional[dict] = None, fast: bool = False,
         idea["policy"] = _policy(idea, case)
     allowed = [bool(i["policy"].get("allowed")) for i in ideas]
 
+    customer_id = (case.get("customer") or {}).get("id")
+    all_news = N.merge((case.get("context") or {}).get("news"), ledger.news_for(customer_id), news)
+    signals = N.risk_signals(all_news, as_of)
+    levels = N.p_levels(signals)
+
     scorer = W.Scorer(ideas, d, case, as_of)
-    default_worlds = W.grid()
-    worlds = W.grid(over)
+    default_worlds = W.grid(p_levels=levels)
+    worlds = W.grid(over, p_levels=levels)
     values = scorer.values(worlds)
     max_regret, win = W.minimax(values, allowed)
 
@@ -170,17 +181,20 @@ def decide(case: dict, assumptions: Optional[dict] = None, fast: bool = False,
     else:
         ok = [k for k in range(len(ideas)) if allowed[k]]
         ranked = sorted(ok, key=lambda k: max_regret[k])
-        if len(ranked) > 1 and max_regret[ranked[1]] - max_regret[ranked[0]] < A.ABSTAIN_GAP_CENTS:
-            abstain_reason = (f"top-2 regret within $1,000 ({ideas[ranked[0]]['label']} vs "
-                              f"{ideas[ranked[1]]['label']})")
-        elif over and base_win is not None and win != base_win:
+        per_p = ({} if over else
+                 {p: W.winner_for(scorer, allowed, W.grid({"p_default": p})) for p in levels})
+        flip_ids = [w for w in dict.fromkeys(per_p.values()) if w is not None]
+        if over and base_win is not None and win != base_win:
             slider_winner = ids[win]
             abstain_reason = (f"winner flips between worlds ({ideas[base_win]['label'].lower()} under the "
                               f"default assumptions, {ideas[win]['label'].lower()} under yours)")
-        elif not over:
-            per_p = {p: W.winner_for(scorer, allowed, W.grid({"p_default": p})) for p in A.P_DEFAULT}
-            if len(set(per_p.values())) > 1:
-                abstain_reason = "winner flips between worlds (depends on default risk)"
+        elif len(flip_ids) > 1:
+            lo_p, hi_p = min(per_p), max(per_p)
+            abstain_reason = (f"winner flips with default risk ({ideas[per_p[lo_p]]['label'].lower()} at "
+                              f"{lo_p:.0%}, {ideas[per_p[hi_p]]['label'].lower()} at {hi_p:.0%})")
+        elif len(ranked) > 1 and max_regret[ranked[1]] - max_regret[ranked[0]] < A.ABSTAIN_GAP_CENTS:
+            abstain_reason = (f"top-2 regret within $1,000 ({ideas[ranked[0]]['label']} vs "
+                              f"{ideas[ranked[1]]['label']})")
 
     kq = W.key_question(scorer, allowed, {k: v for k, v in over.items() if k != "p_default"})
     name = (case.get("customer") or {}).get("name") or "the customer"
@@ -200,7 +214,8 @@ def decide(case: dict, assumptions: Optional[dict] = None, fast: bool = False,
     trust_check = {"limit_cents": limit, "requested_cents": requested,
                    "needs_human": bool(abstain or requested > limit or needs_sig)}
 
-    shown = W.grid({**over, "p_default": over.get("p_default", 0.05), "response_effect": over.get("response_effect", "mid")})[0]
+    shown = W.grid({**over, "p_default": over.get("p_default", levels[1]),
+                    "response_effect": over.get("response_effect", "mid")})[0]
     preview = {i["idea_id"]: S.paths(scorer.flows[(i["idea_id"], shown["response_effect"])], d,
                                      shown["p_default"], A.PREVIEW_PATHS) for i in ideas}
 
@@ -209,7 +224,8 @@ def decide(case: dict, assumptions: Optional[dict] = None, fast: bool = False,
         "model_version": mdl.version, "model_label": mdl.label,
         "n_futures": n, "n_worlds": len(worlds),
         "ideas": ideas, "winner_id": winner_id, "abstain": abstain, "abstain_reason": abstain_reason,
-        "explanation": _explanation(by_id, winner_id, abstain_reason, kq, len(worlds), case),
+        "explanation": _explanation(by_id, winner_id, abstain_reason, kq, len(worlds), case, signals, levels),
+        "customer_id": customer_id, "risk_signals": signals, "p_default_levels": levels,
         "key_question": kq, "trust": trust_check, "futures_preview": preview,
         "assumptions": over, "worlds": worlds, "preview_world": shown,
         "slider_winner_id": slider_winner,
@@ -218,6 +234,10 @@ def decide(case: dict, assumptions: Optional[dict] = None, fast: bool = False,
     }
     if log:
         ledger.save_doc(COLLECTION, decision["decision_id"], decision)
+        if customer_id and decision["case_id"]:  # the customer's open case, for news re-runs
+            ledger.save_doc(OPEN_CASES, customer_id, {"case_id": decision["case_id"],
+                                                     "decision_id": decision["decision_id"],
+                                                     "winner_id": winner_id, "ts": decision["created_at"]})
         ledger.log_event("policy_checked", decision["case_id"], ACTOR,
                          {"decision_id": decision["decision_id"],
                           "results": {i["idea_id"]: i["policy"].get("allowed") for i in ideas}})
@@ -240,3 +260,8 @@ def get_decision(decision_id: str) -> Optional[dict]:
                 return d
         return None
     return ledger.load_doc(COLLECTION, decision_id)
+
+
+def latest_for_customer(customer_id: str) -> Optional[dict]:
+    """{case_id, decision_id, winner_id, ts} of the customer's open case, or None."""
+    return ledger.load_doc(OPEN_CASES, customer_id) if customer_id else None

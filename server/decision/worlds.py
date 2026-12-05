@@ -15,10 +15,11 @@ from server.decision import simulate as S
 DIMS = ("p_default", "response_effect", "r")
 
 
-def grid(assumptions: dict | None = None) -> list[dict]:
-    """The worlds to score. Each override in `assumptions` fixes that dimension (the slider)."""
+def grid(assumptions: dict | None = None, p_levels: list[float] | None = None) -> list[dict]:
+    """The worlds to score. Each override in `assumptions` fixes that dimension (the slider).
+    `p_levels` replaces the default-risk levels (news can raise them)."""
     a = assumptions or {}
-    ps = [float(a["p_default"])] if a.get("p_default") is not None else A.P_DEFAULT
+    ps = [float(a["p_default"])] if a.get("p_default") is not None else (p_levels or A.P_DEFAULT)
     es = [a["response_effect"]] if a.get("response_effect") in A.EFFECT else A.RESPONSE_EFFECT
     rs = [float(a["r"])] if a.get("r") is not None else A.COST_OF_CAPITAL
     return [{"p_default": p, "response_effect": e, "r": r} for p, e, r in itertools.product(ps, es, rs)]

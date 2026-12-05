@@ -34,6 +34,28 @@ def tamper(body: TamperIn):
         raise HTTPException(400, str(e))
 
 
+class NewsIn(BaseModel):
+    customer_id: str = "C-0042"
+    title: str = "Illustrative: Acme Corp announces layoffs of 15% of staff"
+    url: Optional[str] = None
+    published: Optional[str] = None
+    snippet: Optional[str] = None
+
+
+@router.post("/ledger/news")
+def add_news(body: NewsIn):
+    """Demo: insert a clearly labeled illustrative news item. The news watcher re-runs the decision
+    for that customer's open case and logs decision_rerun (watch it on /events/stream)."""
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc)
+    doc = {"customer_id": body.customer_id, "title": body.title,
+           "url": body.url or f"demo://news/{int(now.timestamp() * 1000)}",
+           "published": body.published or now.strftime("%Y-%m-%d"), "snippet": body.snippet,
+           "source": "demo", "label": "illustrative"}
+    api.insert_news(doc)
+    return {"ok": True, "news": doc}
+
+
 @router.post("/ledger/repair")
 def repair():
     """Demo only: undo /ledger/tamper so the next rehearsal starts green."""
