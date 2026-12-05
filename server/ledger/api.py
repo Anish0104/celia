@@ -210,14 +210,53 @@ def news_for(customer_id: Optional[str]) -> list[dict]:
         return []
 
 
-def watch_news(callback, stop: threading.Event, poll_seconds: float = 1.0) -> str:
-    """Call callback(doc) for each news document inserted from now on, until `stop` is set.
-    MongoDB: a change stream on `news`. Otherwise (or if the stream fails): poll every second.
+WATCHERS = "watchers"  # where the news watcher keeps its place (resume token / processed news)
+
+
+def _news_key(doc: dict) -> str:
+    return f"{doc.get('url') or ''}|{doc.get('title') or ''}|{doc.get('inserted_at') or ''}"
+
+
+def _load_place(name: str) -> dict:
+    try:
+        return store().get_doc(WATCHERS, name) or {}
+    except Exception:  # noqa: BLE001 - no permission yet (role row missing): start from now
+        return {}
+
+
+def _save_place(name: str, place: dict) -> bool:
+    try:
+        store().put_doc(WATCHERS, name, chain.clean({**place, "saved_at": _now()}))
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def watch_news(callback, stop: threading.Event, poll_seconds: float = 1.0, name: str = "news") -> str:
+    """Call callback(doc) for each news document inserted, until `stop` is set. Keeps its place in the
+    `watchers` collection, so after a restart it continues where it stopped (nothing missed):
+    MongoDB: a change stream on `news` resumed from the saved resume token.
+    Otherwise (or if the stream fails): polling, resumed from the saved set of processed news.
     Returns how it watched ("change_stream" or "polling")."""
     s = store()
     if s.name == "mongodb":
+        place = _load_place(name)
+        token = place.get("resume_token")
+        pipeline = [{"$match": {"operationType": "insert"}}]
         try:
-            with s.db.news.watch([{"$match": {"operationType": "insert"}}], max_await_time_ms=1000) as cs:
+            try:
+                cs = s.db.news.watch(pipeline, max_await_time_ms=1000, resume_after=token) if token \
+                    else s.db.news.watch(pipeline, max_await_time_ms=1000)
+            except Exception as e:  # noqa: BLE001 - token too old (oplog rolled over): start from now
+                if not token:
+                    raise
+                _log("fallback_used", None, ACTOR, {"component": "news_resume_token", "fallback_used": True,
+                                                    "reason": f"{e.__class__.__name__}: {e}"[:300],
+                                                    "now_using": "change stream from now"})
+                cs = s.db.news.watch(pipeline, max_await_time_ms=1000)
+            with cs:
+                if not token:  # remember where "now" is, so a restart before any news still resumes
+                    _save_place(name, {"resume_token": cs.resume_token, "mode": "change_stream"})
                 while not stop.is_set():
                     change = cs.try_next()
                     if change is None:
@@ -225,17 +264,26 @@ def watch_news(callback, stop: threading.Event, poll_seconds: float = 1.0) -> st
                     doc = dict(change.get("fullDocument") or {})
                     doc.pop("_id", None)
                     callback(doc)
+                    _save_place(name, {"resume_token": cs.resume_token, "mode": "change_stream"})
             return "change_stream"
         except Exception as e:  # noqa: BLE001 - M0 without change streams, network blips
             _log("fallback_used", None, ACTOR, {"component": "news_change_stream", "fallback_used": True,
                                                 "reason": f"{e.__class__.__name__}: {e}"[:300],
                                                 "now_using": "polling"})
-    seen = len(s.news())
+    place = _load_place(name)
+    order = list(place.get("processed") or [])
+    if not order:  # first run: start from now
+        order = [_news_key(d) for d in store().news()]
+        _save_place(name, {"processed": order[-500:], "mode": "polling"})
+    done = set(order)
     while not stop.wait(poll_seconds):
-        docs = store().news()
-        for doc in docs[seen:]:
+        new = [d for d in store().news() if _news_key(d) not in done]
+        for doc in new:
             callback(doc)
-        seen = len(docs)
+            done.add(_news_key(doc))
+            order.append(_news_key(doc))
+        if new:
+            _save_place(name, {"processed": order[-500:], "mode": "polling"})
     return "polling"
 
 
