@@ -11,7 +11,7 @@
 import { answerFromBook, type Book } from "./assistantMock";
 import type { AskResponse, Brief, ContextItem, Intent, Promises, Reconciliation, ScreenName, Trust, Verify } from "./types";
 
-export const BASE = (typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_URL) || "http://localhost:8000";
+export const BASE = (typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_URL) || "/api"; // forwarded to the backend (next.config.mjs)
 
 const ls = {
   get: (k: string) => (typeof localStorage === "undefined" ? null : localStorage.getItem(k)),
@@ -184,8 +184,15 @@ export async function getVerify(intentId: string): Promise<Verify> {
 
 export async function ask(screen: ScreenName, items: ContextItem[], question: string, history: { q: string; a: string }[]): Promise<AskResponse> {
   const wire = items.map((i) => ({ id: i.id, ref: i.ref }));
-  if (await isMock()) return answerFromBook(await fixture<Book>(`assistant/${screen}`), screen, wire, question);
-  return http<AskResponse>("/assistant/ask", "POST", { screen, items: wire, question, history: history.slice(-6) });
+  const book = async () => answerFromBook(await fixture<Book>(`assistant/${screen}`), screen, wire, question);
+  if (await isMock()) return book();
+  try {
+    return await http<AskResponse>("/assistant/ask", "POST", { screen, items: wire, question, history: history.slice(-6) });
+  } catch (e) {
+    // The assistant router is not on this backend (404) or is mocked (501): canned answers, labelled.
+    if (e instanceof ApiError && (e.status === 404 || e.status === 501)) return { ...(await book()), canned: true };
+    throw e;
+  }
 }
 
 // ---------- decisions on an intent (see passkeys.ts for the Face ID part)

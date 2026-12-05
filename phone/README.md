@@ -23,7 +23,7 @@ Celia herself is the shared component in `app/_components/Celia.tsx`. It shows a
 ```bash
 cd phone
 npm install
-cp .env.example .env.local        # set NEXT_PUBLIC_API_URL to the backend
+cp .env.example .env.local        # CELIA_API_URL = where the backend runs (default http://localhost:8000)
 npm run dev                       # http://localhost:3002
 ```
 
@@ -31,23 +31,20 @@ Backend (from the repo root): `MOCK=0 uvicorn server.main:app --port 8000`.
 
 **Mock mode** needs no backend. Open `/?mock=1` (it sticks until `/?mock=0`) or toggle it on `/control`. The app also switches to mock mode by itself when the backend's health check fails. A "Sandbox · mock" label shows when mock mode is on, and mock data comes from `public/fixtures/app/`.
 
+## How the app reaches the backend
+
+The browser only ever talks to this app. Next.js forwards `/api/*` to `CELIA_API_URL` (see `next.config.mjs`), so the backend needs no CORS setup for the phone, and on a phone only this app has to be reachable.
+
 ## On a real iPhone (ngrok)
 
-Passkeys work only on `https://` or `http://localhost`, so use a tunnel:
+Passkeys work only on `https://` or `http://localhost`, so tunnel the app (one tunnel is enough):
 
 ```bash
-ngrok http 3002      # phone app  -> https://<app>.ngrok-free.app
-ngrok http 8000      # backend    -> https://<api>.ngrok-free.app
+ngrok http 3002      # -> https://<app>.ngrok-free.app
 ```
 
-1. Set `NEXT_PUBLIC_API_URL=https://<api>.ngrok-free.app` in `.env.local`, then restart `npm run dev`.
-2. In the backend's `.env`, set:
-   - `WEBAUTHN_RP_ID=<app>.ngrok-free.app`
-   - `WEBAUTHN_ORIGIN=https://<app>.ngrok-free.app`
-   - `FRONTEND_ORIGIN` to include `https://<app>.ngrok-free.app` (CORS)
-
-   Then restart uvicorn.
-3. On the iPhone, open `https://<app>.ngrok-free.app/register`, then go through Face ID, `/approve` and `/verify/<id>`.
+1. In the backend's `.env`: `WEBAUTHN_RP_ID=<app>.ngrok-free.app` and `WEBAUTHN_ORIGIN=https://<app>.ngrok-free.app`, then restart uvicorn. (Face ID is bound to the host the phone sees, so these must match the tunnel.)
+2. On the iPhone open `https://<app>.ngrok-free.app/register` → Face ID → `/approve` → `/verify/<id>`.
 
 ## Tests
 
@@ -70,4 +67,5 @@ Approve asks the signing module for its challenge, which is the intent hash. Bef
 - The word "approve" is not inside the signed challenge yet. Decline is: `sha256(canonical({decision, intent_hash, intent_id}))`. The server has no decline endpoint yet, so a decline is not in the ledger.
 - Raising the limit asks for Face ID, but the server does not verify that assertion yet.
 - With the ledger mocked on the server, `GET /verify` returns 501 and the page says so.
+- "Ask Celia" needs `POST /assistant/ask` (branch `juvana-assistant`). Until that is on the backend, it gives canned answers, labelled as canned.
 - The mock receipt (`public/fixtures/app/verify.json`) is illustrative.

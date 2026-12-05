@@ -1,6 +1,6 @@
-// All API calls go through here. With NEXT_PUBLIC_MOCK=1 they read web/public/fixtures/*.json.
-export const MOCK = process.env.NEXT_PUBLIC_MOCK !== "0";
-const BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+// All API calls go through here. With NEXT_PUBLIC_MOCK=1 they read public/fixtures/*.json.
+export const MOCK = process.env.NEXT_PUBLIC_MOCK === "1"; // the real backend unless NEXT_PUBLIC_MOCK=1
+const BASE = process.env.NEXT_PUBLIC_API_URL || "/api"; // /api is forwarded to the backend (next.config.mjs)
 
 const FIXTURE: Record<string, string> = {
   "GET /cases": "case", "POST /cases": "case", "POST /context/enrich": "case", "POST /decide": "decision", "GET /trust": "trust", "POST /trust/promotion/approve": "trust",
