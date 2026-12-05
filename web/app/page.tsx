@@ -131,7 +131,7 @@ export default function Dashboard() {
         <DemoBar busy={busy} onReset={reset} steps={[
           { label: "1 · Start", run: startDemo },
           { label: "1 · Email arrives", run: emailArrives, disabled: !kase },
-          { label: "2 · Futures →", href: "/futures" },
+          { label: "2 · Futures →", href: kase ? `/futures?case=${kase.case_id}` : "/futures" },
           { label: "3 · Send to CFO", run: sendToCfo, disabled: !kase },
           { label: "3 · Tamper", run: runTamper, disabled: !signed },
           { label: "4 · Trust →", href: "/trust" },
