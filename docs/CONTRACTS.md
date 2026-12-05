@@ -161,6 +161,7 @@ Types: `case_read`, `flag_raised`, `decision_made`, `policy_checked`, `human_ask
 | `POST /intents/{id}/sign` | ANISH | assertion | Intent (`signed` or `invalid`) | `intent_signed.json` |
 | `POST /intents/{id}/tamper-test` | ANISH | `{"field","new_value"}` | `{"hash_before","hash_after","valid":false}` | `tamper.json` |
 | `POST /intents/{id}/pay` | ANISH | none | `{"payment_url","status"}` | `payment.json` |
+| `POST /context/enrich` | ANISH | `{"case"}` | Case with `context.news` (You.com) and `context.memory` (Cognee), plus `context.news_source` / `context.memory_source` (`you.com` / `cognee`, or `fixture` on fallback) | `case.json` |
 | `POST /twin` | ANISH | `{"raw_text"}` | TwinResult | `twin.json` |
 | `GET /ledger` | NAVNEET | `?case_id=` | `{"events":[Event],"verify":{"ok","first_bad_seq"},"checkpoint":{...}}` | `ledger.json` |
 | `POST /ledger/tamper` | NAVNEET | `{"seq","field","value"}` | `{"verify":{"ok":false,"first_bad_seq":3}}` | `ledger_tampered.json` |
