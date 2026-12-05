@@ -49,6 +49,11 @@ def latest_pending():
     return mock_or("signing", "intent", _latest_pending)
 
 
+@router.get("/intents/{intent_id}")
+def get_intent(intent_id: str):
+    return mock_or("signing", "intent", api.get_intent, intent_id)
+
+
 @router.get("/intents/{intent_id}/sign-options")
 def sign_options(intent_id: str):
     return mock_or("signing", "intent", api.sign_options, intent_id)

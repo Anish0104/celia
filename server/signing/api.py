@@ -186,6 +186,10 @@ def _get_intent(intent_id: str) -> dict:
     return intent
 
 
+def get_intent(intent_id: str) -> dict:
+    return _get_intent(intent_id)
+
+
 def latest_pending() -> dict | None:
     """Newest intent whose status is still pending, or None."""
     for intent in reversed(list(INTENTS.values())):

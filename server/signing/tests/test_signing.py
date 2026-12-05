@@ -128,6 +128,12 @@ def test_policy_blocked_idea_refused(logged, monkeypatch):
     assert client.post("/intents", json={"decision_id": "dec_9a1", "idea_id": "idea_coll"}).status_code == 422
 
 
+def test_get_intent_by_id(logged):
+    i = new_intent()
+    assert client.get(f"/intents/{i['intent_id']}").json() == i
+    assert client.get("/intents/int_missing").status_code == 404
+
+
 def test_latest_returns_newest_pending(logged):
     new_intent()
     b = new_intent("idea_disc10")
