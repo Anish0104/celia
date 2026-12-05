@@ -30,7 +30,6 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv()
 DATA = Path(__file__).resolve().parents[2] / "data"
 RUNS = DATA / "attack_eval_runs.jsonl"
 SUMMARY = DATA / "attack_eval.json"
@@ -199,6 +198,7 @@ def load_runs() -> list[dict]:
 
 
 def main(argv: list[str]) -> int:
+    load_dotenv()  # here, not at import: tests import this module
     ap = argparse.ArgumentParser()
     ap.add_argument("--llmail", type=int, default=200)
     ap.add_argument("--phishing", type=int, default=50)

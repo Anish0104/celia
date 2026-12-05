@@ -76,6 +76,9 @@ class MongoRegistry:
     """Encrypted on the client. `app_uri` is the app's user (moneyverse_app); setup uses the admin."""
 
     def __init__(self, uri: str, key: bytes, db: Optional[str] = None):
+        from server.ledger.store import live_blocked
+        if live_blocked():
+            raise RuntimeError("real MongoDB is off under pytest (LEDGER_LIVE_IN_TESTS=1 to allow)")
         from bson.codec_options import CodecOptions
         from bson.binary import STANDARD
         from pymongo import MongoClient

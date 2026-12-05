@@ -44,7 +44,8 @@ def fake(tmp_path, monkeypatch):
     monkeypatch.setattr(twin, "run", twin_run)
     monkeypatch.setattr(run, "load_all", lambda n1, n2: (ATTACKS, {}))
     monkeypatch.setattr(run.time, "sleep", lambda s: None)
-    monkeypatch.setattr(run, "_isolate", lambda: None)  # it sets os.environ for the real run only
+    monkeypatch.setattr(run, "_isolate", lambda: None)
+    monkeypatch.setattr(run, "load_dotenv", lambda *a, **k: None)  # never the developer's .env  # it sets os.environ for the real run only
     monkeypatch.setenv("GEMINI_API_KEY", "x")
     return tmp_path
 

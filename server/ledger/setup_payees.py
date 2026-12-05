@@ -19,7 +19,6 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 ENV = Path(__file__).resolve().parents[2] / ".env"
-load_dotenv(ENV)
 
 
 def _ensure_master_key() -> bool:
@@ -36,6 +35,7 @@ def _ensure_master_key() -> bool:
 
 
 def main() -> int:
+    load_dotenv(ENV)  # here, not at import: tests import this module
     from server.ledger import payees as P
     if not os.getenv("MONGODB_URI", "").strip():
         print("MONGODB_URI is not set")

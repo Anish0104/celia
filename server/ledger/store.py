@@ -21,6 +21,12 @@ class DuplicateSeq(Exception):
     pass
 
 
+def live_blocked() -> bool:
+    """Under pytest, never connect to a real MongoDB (the developer's .env points at Atlas).
+    LEDGER_LIVE_IN_TESTS=1 allows it on purpose."""
+    return bool(os.getenv("PYTEST_CURRENT_TEST")) and os.getenv("LEDGER_LIVE_IN_TESTS") != "1"
+
+
 def state_dir() -> Path:
     d = Path(os.getenv("MV_STATE_DIR") or DATA)
     d.mkdir(parents=True, exist_ok=True)
@@ -135,6 +141,8 @@ class MongoStore:
 
     def __init__(self, uri: str, db: str | None = None, client=None):
         if client is None:
+            if live_blocked():
+                raise RuntimeError("real MongoDB is off under pytest (LEDGER_LIVE_IN_TESTS=1 to allow)")
             from pymongo import MongoClient
             client = MongoClient(uri, serverSelectionTimeoutMS=3000, connectTimeoutMS=3000)
             client.admin.command("ping")  # fail fast if Atlas is unreachable

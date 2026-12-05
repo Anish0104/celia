@@ -15,7 +15,6 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 ENV = Path(__file__).resolve().parents[2] / ".env"
-load_dotenv(ENV)
 
 
 def _set_line(text: str, name: str, value: str) -> str:
@@ -26,6 +25,7 @@ def _set_line(text: str, name: str, value: str) -> str:
 
 
 def main() -> int:
+    load_dotenv(ENV)  # here, not at import: tests import this module
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     os.environ["MOCK_LEDGER"] = "0"
     from server.ledger import api, keys
