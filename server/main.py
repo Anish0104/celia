@@ -12,6 +12,7 @@ from server.trust.router import router as trust_router
 from server.signing.router import router as signing_router
 from server.payments.router import router as payments_router
 from server.twin.router import router as twin_router
+from server.context.router import router as context_router
 from server.ledger.router import router as ledger_router
 from server.learning.router import router as learning_router
 from server.backtest.router import router as backtest_router
@@ -33,6 +34,7 @@ app.include_router(trust_router)
 app.include_router(signing_router)
 app.include_router(payments_router)
 app.include_router(twin_router)
+app.include_router(context_router)
 app.include_router(ledger_router)
 app.include_router(learning_router)
 app.include_router(backtest_router)

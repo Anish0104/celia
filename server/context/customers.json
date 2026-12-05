@@ -1,0 +1,10 @@
+{
+  "C-0042": {
+    "name": "Acme Corp",
+    "fictional": true,
+    "industry": "office supplies",
+    "news_query": null,
+    "dataset_customer": null,
+    "_note": "Acme Corp is our FICTIONAL demo customer: never search its name (it matches a real company). News comes from its industry. dataset_customer: the IBM sample customerID whose history seeds Cognee; null = auto-pick the first with ~30 invoices (python -m server.context.seed prints it)."
+  }
+}
