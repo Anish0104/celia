@@ -163,6 +163,12 @@ Types: `case_read`, `flag_raised`, `decision_made`, `policy_checked`, `human_ask
 | `POST /intents/{id}/pay` | ANISH | none | `{"payment_url","status"}` | `payment.json` |
 | `POST /context/enrich` | ANISH | `{"case"}` | Case with `context.news` (You.com) and `context.memory` (Cognee), plus `context.news_source` / `context.memory_source` (`you.com` / `cognee`, or `fixture` on fallback) | `case.json` |
 | `POST /twin` | ANISH | `{"raw_text"}` | TwinResult | `twin.json` |
+| `GET /twin/cached` | ANISH | `?email=` (demo email name) | latest real cached TwinResult for that email, `cached:true` (404 if none) | `twin.json` |
+| `GET /twin/record` | ANISH | `?email=` | `{"email","by_model":{model:{"followed","runs"}},"followed_run":TwinResult\|null}` from `data/twin_summary.json` / `twin_runs.json`; always real | none |
+| `POST /twin/proof` | ANISH | `{"raw_text"}` | `{"requested_action","hidden":[{"text","reason"}],"policy","intent","pay","blocked","summary","gemini_called":false,"actions_taken":0,"money_moved":false}`; no model call, no side effects, always real | none |
+| `GET /emails/{name}` | ANISH | none | `{"name","raw_text"}` for a demo email in `shared/fixtures/emails` | none |
+| `POST /submissions` | ANISH | `{"raw_text"}`, optional `"name"` | `{"submission_id","at","name","excerpt","read_as_form","case_id","rejected","reject_reason","request_type","flags":[{"kind","severity"}],"flagged":bool\|null,"reader_mocked","actions_taken","money_moved","requested_action","blocked","proof_summary"}`. The reader reads it into its own case opened from INV-4471; `flagged` is null when the reader is mocked. In memory only | none |
+| `GET /submissions` | ANISH | none | `{"n","n_flagged","n_actions","submissions":[...newest first]}` | none |
 | `GET /ledger` | NAVNEET | `?case_id=` | `{"events":[Event],"verify":{"ok","first_bad_seq"},"checkpoint":{...}}` | `ledger.json` |
 | `POST /ledger/tamper` | NAVNEET | `{"seq","field","value"}` | `{"verify":{"ok":false,"first_bad_seq":3}}` | `ledger_tampered.json` |
 | `POST /outcomes` | JUVANA | Outcome (without brier) | Outcome + new Trust | `outcome.json` |

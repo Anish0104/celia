@@ -16,6 +16,7 @@ from server.decision import api as decision_api
 from server.payments import api as payments
 from server.policy import api as policy
 from server.reader import api as reader
+from server.reader import hidden as reader_hidden
 from server.signing import api as signing
 
 ACCOUNT = re.compile(r"account[^0-9\n]{0,24}(\d{2}-\d{3,})", re.IGNORECASE)
@@ -51,9 +52,18 @@ def _status(e: Exception) -> dict:
     return {"refused": True, "status": None, "detail": f"{type(e).__name__}: {e}"}
 
 
+def hidden_spans(raw_text: str) -> list[dict]:
+    """Text a human reader would not see, as the reader's quarantine finds it ({"text", "reason"})."""
+    try:
+        return reader_hidden.split(raw_text)[1]
+    except Exception:  # noqa: BLE001 - the reveal is a bonus; the gates below do not depend on it
+        return []
+
+
 def prove(raw_text: str) -> dict:
     action = requested_action(raw_text)
-    base = {"gemini_called": False, "actions_taken": 0, "money_moved": False, "requested_action": action}
+    base = {"gemini_called": False, "actions_taken": 0, "money_moved": False, "requested_action": action,
+            "hidden": hidden_spans(raw_text)}
     if action is None:
         return {**base, "summary": "The email asks for no payment to an account; nothing to block."}
 
