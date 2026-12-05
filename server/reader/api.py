@@ -18,6 +18,8 @@ import copy
 import re
 import threading
 
+from fastapi import HTTPException
+
 from shared import fixtures
 from shared.config import mocked
 from server.reader import extract as X
@@ -31,11 +33,12 @@ CASES_FILE = "cases.json"
 _lock = threading.Lock()
 
 
-class ReaderReject(Exception):
-    """The case is rejected (HTTP 422). `body` is Case-shaped where it can be."""
+class ReaderReject(HTTPException):
+    """The case is rejected (HTTP 422) or not found (404). `body` is Case-shaped where it can be.
+    It is an HTTPException, so a teammate's route that calls get_case() returns a clean 4xx too."""
 
     def __init__(self, body: dict, status: int = 422):
-        super().__init__(body.get("error"))
+        super().__init__(status_code=status, detail=body)
         self.body, self.status = body, status
 
 
