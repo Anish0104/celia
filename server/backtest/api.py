@@ -1,7 +1,144 @@
-"""backtest module. Owner: Juvana."""
-from server.common import todo
+"""Backtest + calibration on held-out data. Owner: Juvana.
+
+- Forecast model fitted on data/ar_train.csv only (see model.py). Never evaluated on training rows.
+- Trust-meter replay: REPLAY_N test invoices spread evenly across the test period, in date order,
+  scored one by one against a FRESH trust state. Promotions are approved inside the replay (marked).
+- Calibration: 5 bins over ALL test rows. Overall Brier over ALL test rows.
+- Coverage of Navneet's 80% conformal interval: null until his interval is available.
+Cached to data/backtest.json. Every output is labelled "replay on held-out data".
+"""
+from __future__ import annotations
+
+import json
+
+import numpy as np
+
+from server.backtest.model import DATA
+from server.trust import engine
+
+CACHE = DATA / "backtest.json"
+SEED_FILE = DATA / "demo_seed.json"
+LABEL = "replay on held-out data"
+REPLAY_N = 200
+N_BINS = 5
+DEMO_TARGET_CENTS = 2_000_000
+SOURCE_NOTE = "IBM public sample accounts-receivable dataset (simulated sample data)"
 
 
-def run() -> dict:
-    """Date-ordered replay on ar_test.csv -> steps, Brier, calibration, coverage. Cache to data/backtest.json."""
-    todo("Juvana", "backtest on held-out split")
+def _calibration(p: np.ndarray, y: np.ndarray) -> list[dict]:
+    edges = np.linspace(0, 1, N_BINS + 1)
+    out = []
+    for i in range(N_BINS):
+        lo, hi = edges[i], edges[i + 1]
+        m = (p >= lo) & ((p < hi) if i < N_BINS - 1 else (p <= hi))
+        n = int(m.sum())
+        out.append({"bin": f"{lo:.1f}-{hi:.1f}", "lo": round(float(lo), 2), "hi": round(float(hi), 2), "n": n,
+                    "predicted": round(float(p[m].mean()), 4) if n else None,
+                    "observed": round(float(y[m].mean()), 4) if n else None})
+    return out
+
+
+def _coverage() -> dict:
+    """Navneet's 80% conformal pay interval on all test rows. Not wired yet: report null, say why."""
+    return {"coverage": None, "target": 0.8,
+            "note": "Navneet's conformal pay interval (server/decision) is not available through a public "
+                    "interface yet, so coverage is not measured. No number is reported rather than a made-up one."}
+
+
+def compute() -> dict:
+    from server.backtest.model import fit_and_predict
+    r = fit_and_predict()
+    test = r["test"]
+    p, y = test["p_on_time"].to_numpy(), test["paid_on_time"].to_numpy()
+    briers = (p - y) ** 2
+
+    idx = np.unique(np.linspace(0, len(test) - 1, REPLAY_N).round().astype(int))
+    def snap(st):  # history is rebuilt from steps when seeding; keeps the cache small
+        return {k: v for k, v in st.items() if k != "history"}
+
+    state = engine.fresh()
+    steps, states = [], [snap(state)]
+    for i in idx:
+        row = test.iloc[i]
+        t = row["InvoiceDate"].strftime("%Y-%m-%d")
+        pi, paid = round(float(row["p_on_time"]), 4), bool(row["paid_on_time"])
+        state, events = engine.apply_outcome(state, pi, paid, int(round(float(row["InvoiceAmount"]) * 100)), t)
+        event = events[0]["payload"]["event"]
+        promo = None
+        if any(e["type"] == "promotion_requested" for e in events):
+            promo = dict(state["pending_promotion"])
+            state, _ = engine.approve_promotion(state, t)  # approved inside the replay
+            event = "promotion"
+        states.append(snap(state))
+        step = {"t": t, "limit_cents": engine.limit_cents(state), "brier": round(float((pi - paid) ** 2), 4),
+                "event": event, "p_on_time": pi, "paid_on_time": paid,
+                "lower_bound": round(engine.lower_bound(state), 4), "tier": state["tier"],
+                "halvings": state["halvings"], "invoice": f"INV-{row['invoiceNumber']}"}
+        if promo:
+            step["promotion"] = {"to_tier": promo["to_tier"],
+                                 "limit_before_cents": promo["current_limit_cents"],
+                                 "ceiling_before_cents": promo["current_ceiling_cents"],
+                                 "proposed_ceiling_cents": promo["proposed_ceiling_cents"],
+                                 "approved": "in replay"}
+        steps.append(step)
+
+    cov = _coverage()
+    return {
+        "label": LABEL,
+        "source_note": SOURCE_NOTE,
+        "model": r["model_name"],
+        "n_train": int(len(r["train"])), "n_test": int(len(test)), "n_replay": len(steps),
+        "steps": steps,
+        "brier": round(float(briers.mean()), 4),
+        "brier_baseline": round(float(((y.mean() - y) ** 2).mean()), 4),
+        "calibration": _calibration(p, y),
+        "coverage": cov["coverage"], "coverage_note": cov["note"],
+        "notes": ["Trust weights clamp to 0.2 for every replayed invoice: amounts in this sample dataset "
+                  "are under $1,000 (w = amount_cents / 1,000,000, clamped to [0.2, 5]).",
+                  "Promotions are requested by the trust engine and approved automatically inside the replay; "
+                  "live promotions wait for POST /trust/promotion/approve."],
+        "_states": states,
+    }
+
+
+def _write(result: dict) -> None:
+    CACHE.write_text(json.dumps(result, separators=(",", ":")) + "\n")
+    k = pick_demo_k(result)
+    SEED_FILE.write_text(json.dumps({"K": k, "limit_cents": engine.limit_cents(result["_states"][k]),
+                                     "target_cents": DEMO_TARGET_CENTS, "label": LABEL}, indent=2) + "\n")
+
+
+def pick_demo_k(result: dict) -> int:
+    """First K (outcomes replayed) whose limit is within 5% of $20,000; else the closest K."""
+    states = result["_states"]
+    for k, st in enumerate(states):
+        if abs(engine.limit_cents(st) - DEMO_TARGET_CENTS) <= 0.05 * DEMO_TARGET_CENTS:
+            return k
+    best = min(range(len(states)), key=lambda k: (abs(engine.limit_cents(states[k]) - DEMO_TARGET_CENTS), k))
+    return best
+
+
+def load(refresh: bool = False) -> dict:
+    if not refresh and CACHE.exists():
+        return json.loads(CACHE.read_text())
+    result = compute()
+    _write(result)
+    return result
+
+
+def run(refresh: bool = False) -> dict:
+    """GET /backtest: the cached replay, without the internal state snapshots."""
+    return {k: v for k, v in load(refresh).items() if not k.startswith("_")}
+
+
+def state_after(k: int) -> dict:
+    """Trust state after the replay's first k outcomes (for POST /trust/seed)."""
+    result = load()
+    states = result["_states"]
+    if not 0 <= k < len(states):
+        raise ValueError(f"replay_steps must be between 0 and {len(states) - 1}")
+    s = json.loads(json.dumps(states[k]))
+    s["history"] = [{"t": st["t"], "limit_cents": st["limit_cents"], "event": st["event"]}
+                    for st in result["steps"][:k]]
+    s["seeded_from"] = {"replay_steps": k, "label": LABEL}
+    return s

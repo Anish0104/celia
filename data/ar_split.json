@@ -1,0 +1,19 @@
+{
+  "cutoff_date": "2013-05-06",
+  "split_rule": "train: InvoiceDate < cutoff_date; test: InvoiceDate >= cutoff_date",
+  "last_train_date": "2013-05-05",
+  "n_train": 1725,
+  "n_test": 741,
+  "train_range": [
+    "2012-01-03",
+    "2013-05-05"
+  ],
+  "test_range": [
+    "2013-05-06",
+    "2013-12-02"
+  ],
+  "sort_key": "InvoiceDate",
+  "date_format": "YYYY-MM-DD",
+  "source_file": "WA_Fn-UseC_-Accounts-Receivable.xls",
+  "source_note": "IBM public sample accounts-receivable dataset (simulated sample data)"
+}

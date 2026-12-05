@@ -1,4 +1,6 @@
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
 from server.common import mock_or
 from server.trust import api
@@ -13,4 +15,25 @@ def trust():
 
 @router.post("/trust/promotion/approve")
 def approve():
-    return mock_or("trust", "trust", api.approve_promotion)
+    try:
+        return mock_or("trust", "trust", api.approve_promotion)
+    except api.TrustError as e:
+        return JSONResponse(status_code=e.status, content={"error": str(e), "trust": api.current()})
+
+
+class SeedIn(BaseModel):
+    replay_steps: int = Field(ge=0)
+
+
+@router.post("/trust/seed")
+def seed(body: SeedIn):
+    try:
+        return mock_or("trust", "trust", api.seed, body.replay_steps)
+    except (ValueError, FileNotFoundError) as e:
+        return JSONResponse(status_code=422, content={"error": str(e)})
+
+
+@router.post("/trust/reset")
+def reset():
+    """Demo helper (not in the contract): back to a fresh trust state."""
+    return mock_or("trust", "trust", api.reset)
