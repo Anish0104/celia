@@ -33,6 +33,7 @@ def archive_and_clear(db, stamp: str) -> dict:
 def main(argv: list[str]) -> int:
     from dotenv import load_dotenv
     load_dotenv()
+    os.environ["MOCK_LEDGER"] = "0"  # the new chain goes to the real ledger even when .env has MOCK=1
     from pymongo import MongoClient
     from server.ledger import api
     admin_uri = os.getenv("MONGODB_ADMIN_URI", "").strip()
@@ -52,6 +53,8 @@ def main(argv: list[str]) -> int:
     e = api.log_event("ledger_reset", None, "ledger", {
         "reason": "fresh ledger for the demo (old chain archived, not deleted)",
         "archived_events": out["events"], "archived_checkpoints": out["checkpoints"]})
+    if e.get("seq") is None:
+        print(f"WARNING: the ledger_reset event was not written to MongoDB: {e.get('fallback_used') or e}")
     cp = api.checkpoint()
     v = api.verify()
     print(f"archived: {out}")
