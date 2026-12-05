@@ -1,91 +1,176 @@
 "use client";
-import { useEffect, useState } from "react";
-import { api, usd } from "@/lib/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, MOCK } from "@/lib/api";
+import ApprovalPanel from "./_components/ApprovalPanel";
+import CaseCard from "./_components/CaseCard";
+import DemoBar from "./_components/DemoBar";
+import LedgerStrip from "./_components/LedgerStrip";
+import TrustCard from "./_components/TrustCard";
 
-// Dashboard skeleton (Anish). Wired to fixtures; replace the placeholder UI.
+// Demo dashboard (Anish): Act 1 (the case) and Act 3 (approve, pay, tamper). Every number on this
+// page comes from the API. ?demo=1 shows the presenter's control bar.
+const INVOICE_ID = "INV-4471";
+const EMAIL = "acme_attack";
+const POLL_MS = 1500;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export default function Dashboard() {
-  const [c, setC] = useState<any>(null);
-  const [d, setD] = useState<any>(null);
-  const [l, setL] = useState<any>(null);
-  useEffect(() => {
-    // case, then You.com news + Cognee memory on top (each falls back to fixture context on its own)
-    api("/cases/case_4471")
-      .then((c) => { setC(c); return api("/context/enrich", { method: "POST", body: { case: c } }); })
-      .then(setC)
-      .catch(() => {});
-    api("/decide", { method: "POST", body: { case_id: "case_4471" } }).then(setD);
-    api("/ledger").then(setL);
-  }, []);
-  if (!c || !d || !l) return <p className="muted">Loading…</p>;
-  return (
-    <div className="grid" style={{ marginTop: 20 }}>
-      <div className="card">
-        <h3>Case · {c.customer.name}</h3>
-        <p>{c.invoice.id} · {usd(c.invoice.amount_cents)} · {c.invoice.days_late} days late</p>
-        <p className="muted">Request: {c.request.type}</p>
-        {c.customer.history && (
-          <p className="muted">
-            History: {c.customer.history.invoices} invoices · avg {c.customer.history.avg_days_late} days late ·{" "}
-            {c.customer.history.disputes} disputes{" "}
-            <span className="pill" style={{ fontSize: 11 }}>IBM sample AR data</span>
-          </p>
-        )}
-        {c.flags.map((f: any, i: number) => <p key={i} className="red">⚑ {f.kind}: “{f.excerpt}”</p>)}
-        <ContextPanel ctx={c.context} />
-      </div>
-      <div className="card">
-        <h3>Decision</h3>
-        {d.ideas.map((i: any) => (
-          <p key={i.idea_id} className={i.idea_id === d.winner_id ? "green" : i.policy?.allowed ? "" : "red"}>
-            {i.label} · avg {usd(i.sim.recovered_mean_cents)} · worst regret {usd(i.sim.max_regret_cents)}
-            {i.policy && !i.policy.allowed ? " · blocked" : ""}
-          </p>
-        ))}
-        {d.abstain ? <p className="amber">I&apos;m not sure. You decide.</p> : null}
-        <p className="muted">{d.explanation}</p>
-        <p className={d.trust.needs_human ? "amber" : "green"}>
-          Limit {usd(d.trust.limit_cents)} vs {usd(d.trust.requested_cents)} → {d.trust.needs_human ? "ask the human" : "auto co-sign"}
-        </p>
-      </div>
-      <div className="card">
-        <h3>Ledger</h3>
-        {l.events.map((e: any) => (
-          <p key={e.seq} className={l.verify.first_bad_seq && e.seq >= l.verify.first_bad_seq ? "red" : "green"}>
-            #{e.seq} {e.type} <span className="muted">{e.hash.slice(0, 8)}</span>
-          </p>
-        ))}
-      </div>
-    </div>
-  );
-}
+  const [health, setHealth] = useState<any>(null);
+  const [demo, setDemo] = useState(false);
+  const [kase, setKase] = useState<any>(null);
+  const [decision, setDecision] = useState<any>(null);
+  const [trust, setTrust] = useState<any>(null);
+  const [intent, setIntent] = useState<any>(null);
+  const [payment, setPayment] = useState<any>(null);
+  const [outcome, setOutcome] = useState<any>(null);
+  const [tamper, setTamper] = useState<any>(null);
+  const [ledger, setLedger] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const paying = useRef(false);
 
-// News and memory on the case card. Labels say where each item really came from: "You.com" /
-// "Cognee" only when the backend says so, otherwise "fixture".
-function ContextPanel({ ctx }: { ctx: any }) {
-  if (!ctx) return null;
-  const news = ctx.news || [];
-  const memorySource = ctx.memory_source === "cognee" ? "Cognee" : "fixture";
-  const tag = { fontSize: 11, marginLeft: 6 } as const;
+  const loadTrust = useCallback(() => api("/trust").then(setTrust).catch(() => {}), []);
+  const loadLedger = useCallback((caseId?: string) =>
+    api(`/ledger${caseId ? `?case_id=${caseId}` : ""}`).then(setLedger).catch(() => {}), []);
+
+  useEffect(() => {
+    try { setDemo(new URLSearchParams(window.location.search).get("demo") === "1"); } catch {}
+    api("/health").then(setHealth).catch(() => setHealth(null));
+    loadTrust();
+    loadLedger();
+  }, [loadTrust, loadLedger]);
+
+  /** Run one step; show its error instead of throwing. */
+  const step = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError("");
+    try { await fn(); } catch (e: any) { setError(String(e?.message || e)); } finally { setBusy(false); }
+  };
+
+  const clearAfterCase = () => {
+    setDecision(null); setIntent(null); setPayment(null); setOutcome(null); setTamper(null); paying.current = false;
+  };
+
+  // ---------- Act 1
+  const startDemo = () => step(async () => {
+    clearAfterCase();
+    setKase(await api("/cases", { method: "POST", body: { channel: "invoice", invoice_id: INVOICE_ID } }));
+  });
+
+  const emailArrives = () => step(async () => {
+    if (!kase) throw new Error("Start the demo first (open the case from the records).");
+    const raw = MOCK ? "" : (await api(`/emails/${EMAIL}`)).raw_text;
+    const c = await api("/cases", { method: "POST", body: { channel: "email", case_id: kase.case_id, raw_text: raw } });
+    setKase(c);
+    setDecision(await api("/decide", { method: "POST", body: { case_id: c.case_id } }));
+    await loadTrust();
+    await loadLedger(c.case_id);
+  });
+
+  // ---------- Act 3
+  const sendToCfo = () => step(async () => {
+    if (!kase) throw new Error("Start the demo first.");
+    const d = decision ?? await api("/decide", { method: "POST", body: { case_id: kase.case_id } });
+    setDecision(d);
+    if (!d.winner_id) throw new Error("No winning plan (the engine abstained). Choose one on Futures.");
+    setPayment(null); setOutcome(null); setTamper(null); paying.current = false;
+    setIntent(await api("/intents", { method: "POST", body: { decision_id: d.decision_id, idea_id: d.winner_id } }));
+  });
+
+  // poll the intent until the CFO signs (or the signature is invalid)
+  useEffect(() => {
+    if (!intent || intent.status !== "pending" || MOCK) return;
+    const id = intent.intent_id;
+    const timer = setInterval(async () => {
+      try {
+        const now = await api(`/intents/${id}`);
+        if (now.status !== "pending") setIntent(now);
+      } catch {}
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [intent]);
+
+  // once signed: payment link, then installment 1 settles (sandbox)
+  useEffect(() => {
+    if (intent?.status !== "signed" || paying.current) return;
+    paying.current = true;
+    (async () => {
+      try {
+        setPayment(await api(`/intents/${intent.intent_id}/pay`, { method: "POST" }));
+        await sleep(1500);
+        const o = await api(`/payments/mock/${intent.intent_id}/settle`, { method: "POST" });
+        setOutcome(o);
+        await loadTrust();
+        await loadLedger(intent.case_id);
+      } catch (e: any) {
+        setError(String(e?.message || e));
+      }
+    })();
+  }, [intent, loadTrust, loadLedger]);
+
+  const runTamper = () => step(async () => {
+    if (!intent) throw new Error("Send to the CFO and sign first.");
+    setTamper(await api(`/intents/${intent.intent_id}/tamper-test`, { method: "POST", body: {} }));
+  });
+
+  // ---------- demo controls
+  const reset = () => step(async () => {
+    setKase(null);
+    clearAfterCase();
+    await api("/trust/reset", { method: "POST", body: {} });
+    setTrust(await api("/trust/seed", { method: "POST", body: { replay_steps: 10 } }));
+    await loadLedger();
+  });
+
+  const signed = intent?.status === "signed" || intent?.status === "paid";
+  const mocked = Object.entries(health?.modules ?? {}).filter(([, v]) => v === "mock").map(([k]) => k);
+
   return (
-    <>
-      <h4 style={{ marginBottom: 6 }}>News</h4>
-      {news.some((n: any) => n.kind === "industry") && (
-        <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>Industry news: this demo customer is fictional.</p>
+    <div className="dash">
+      {demo && (
+        <DemoBar busy={busy} onReset={reset} steps={[
+          { label: "1 · Start", run: startDemo },
+          { label: "1 · Email arrives", run: emailArrives, disabled: !kase },
+          { label: "2 · Futures →", href: "/futures" },
+          { label: "3 · Send to CFO", run: sendToCfo, disabled: !kase },
+          { label: "3 · Tamper", run: runTamper, disabled: !signed },
+          { label: "4 · Trust →", href: "/trust" },
+          { label: "5 · Twin →", href: "/twin" },
+        ]} />
       )}
-      {news.map((n: any, i: number) => (
-        <p key={i} style={{ margin: "4px 0" }}>
-          <a href={n.url} target="_blank" rel="noreferrer">{n.title}</a>
-          {n.published && <span className="muted" style={tag}>{n.published}</span>}
-          <span className={n.source === "you.com" ? "pill" : "pill muted"} style={tag}>
-            {n.source === "you.com" ? "You.com" : "fixture"}
-          </span>
-          {n.kind === "industry" && <span className="pill amber" style={tag}>industry</span>}
-        </p>
-      ))}
-      <h4 style={{ marginBottom: 6 }}>
-        Memory <span className={memorySource === "Cognee" ? "pill" : "pill muted"} style={tag}>{memorySource}</span>
-      </h4>
-      {(ctx.memory || []).map((m: string, i: number) => <p key={i} className="muted" style={{ margin: "4px 0" }}>· {m}</p>)}
-    </>
+
+      <div className="row" style={{ margin: "16px 0" }}>
+        <button onClick={startDemo} disabled={busy}>Start demo</button>
+        <button className="secondary" onClick={emailArrives} disabled={busy || !kase}>Email arrives</button>
+        <button className="secondary" onClick={sendToCfo} disabled={busy || !kase || (!!intent && !signed && intent.status === "pending")}>
+          Send to CFO
+        </button>
+        {busy && <span className="muted">working…</span>}
+      </div>
+      {error && <p className="red">{error}</p>}
+
+      {!kase && (
+        <div className="card"><h2>Moneyverse</h2>
+          <p className="muted">Press <b>Start demo</b> to open Acme&apos;s overdue invoice from the company&apos;s records.</p>
+        </div>
+      )}
+
+      <div className="grid">
+        {kase && <CaseCard c={kase} health={health} />}
+        {kase && <TrustCard trust={trust} decision={decision} health={health} />}
+      </div>
+
+      <div style={{ marginTop: 16 }}>
+        <ApprovalPanel intent={intent} payment={payment} outcome={outcome} tamper={tamper} onTamper={runTamper} busy={busy} />
+      </div>
+      <div style={{ marginTop: 16 }}>
+        <LedgerStrip ledger={ledger} health={health} />
+      </div>
+
+      <p className="muted" style={{ fontSize: 13, marginTop: 16 }}>
+        {health ? (mocked.length ? <>Mocked modules (fixture data): {mocked.join(", ")}</> : "All modules live.")
+          : "Backend health unknown."}
+      </p>
+    </div>
   );
 }
