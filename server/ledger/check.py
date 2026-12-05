@@ -6,6 +6,7 @@ tamper detection, and whether change streams work on this cluster (else the stre
 """
 import os
 import sys
+import tempfile
 import threading
 import time
 
@@ -13,6 +14,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 os.environ["MOCK_LEDGER"] = "0"
+os.environ["MV_STATE_DIR"] = tempfile.mkdtemp(prefix="ledger_check_")  # keep scratch files out of data/
 
 
 def main() -> int:

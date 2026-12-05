@@ -12,7 +12,8 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 EVENTS_FILE = "ledger.jsonl"
-CHECKPOINTS_FILE = "checkpoints.jsonl"  # also the off-database copy of Mongo checkpoints
+CHECKPOINTS_FILE = "ledger_checkpoints.jsonl"  # the JSONL ledger's own checkpoints
+MONGO_CHECKPOINTS_COPY = "checkpoints.jsonl"   # off-database copy of the MongoDB checkpoints
 NEWS_FILE = "news.jsonl"
 
 
@@ -137,7 +138,7 @@ class MongoStore:
 
     def add_checkpoint(self, cp: dict) -> None:
         self.db.checkpoints.insert_one(dict(cp))
-        append_jsonl(CHECKPOINTS_FILE, cp)  # copy kept outside the database
+        append_jsonl(MONGO_CHECKPOINTS_COPY, cp)  # copy kept outside the database
 
     def insert_news(self, doc: dict) -> None:
         self.db.news.insert_one(dict(doc))
