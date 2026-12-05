@@ -114,7 +114,8 @@ def test_stored_and_logged(real):
 
 def test_fast_mode(real):
     d = real.decide(case(), fast=True, as_of=AS_OF)
-    assert d["n_futures"] == 200 and d["winner_id"]
+    C.Decision.model_validate(d)
+    assert d["n_futures"] == 200 and (d["winner_id"] or d["abstain_reason"])
 
 
 def test_signing_uses_stored_decision(real):

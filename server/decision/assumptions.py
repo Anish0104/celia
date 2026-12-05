@@ -22,6 +22,11 @@ EFFECT = {
     "high": {"disc_accept": 0.75, "plan_delay_mean": 5.0,  "plan_break": 0.03, "coll_rate": 0.75},
 }
 
+# A customer who says they cannot pay now (asks for more time or a plan) is outside the dataset: in
+# IBM's sample only 13 of 1,725 train invoices ever reached 30 days late, and all paid within days.
+# For them the payment clock restarts at the request instead of assuming payment is imminent.
+RENEW_ON_REQUEST = True
+
 # A customer who asked for more time and gets no offer pays later than the model's base case.
 WAIT_STRETCH_MEDIAN = 2.5
 WAIT_STRETCH_SIGMA = 0.6
