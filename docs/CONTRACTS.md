@@ -151,6 +151,8 @@ Types: `case_read`, `flag_raised`, `decision_made`, `policy_checked`, `human_ask
 | `POST /passkeys/register/options` | ANISH | `{"user"}` | WebAuthn options | none |
 | `POST /passkeys/register/verify` | ANISH | attestation | `{"ok","credential_id"}` | none |
 | `POST /intents` | ANISH | `{"decision_id","idea_id"}` | Intent | `intent.json` |
+| `GET /intents/latest` | ANISH | none | Intent: the newest one still `pending` (404 if none) | `intent.json` |
+| `GET /intents/{id}` | ANISH | none | Intent | `intent.json` |
 | `GET /intents/{id}/sign-options` | ANISH | none | WebAuthn assertion options (challenge = hash) | none |
 | `POST /intents/{id}/sign` | ANISH | assertion | Intent (`signed` or `invalid`) | `intent_signed.json` |
 | `POST /intents/{id}/tamper-test` | ANISH | `{"field","new_value"}` | `{"hash_before","hash_after","valid":false}` | `tamper.json` |

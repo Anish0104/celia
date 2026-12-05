@@ -3,4 +3,5 @@ uvicorn[standard]>=0.30
 pydantic>=2.7
 python-dotenv>=1.0
 httpx>=0.27
+webauthn>=2.2          # py_webauthn (passkeys); signing imports it lazily
 pytest>=8

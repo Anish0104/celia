@@ -6,6 +6,7 @@ stored terms every time it verifies.
 
 State is in memory (INTENTS, SIGNATURES); passkeys are also persisted to data/passkeys.json.
 """
+import base64
 import copy
 import json
 import os
@@ -14,12 +15,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import HTTPException
-from webauthn import (generate_authentication_options, generate_registration_options,
-                      options_to_json, verify_authentication_response,
-                      verify_registration_response)
-from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
-from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyCredentialDescriptor,
-                                      ResidentKeyRequirement, UserVerificationRequirement)
 
 from shared import events, fixtures
 from shared.canonical import canonical_json, sha256_hex
@@ -34,12 +29,33 @@ PASSKEY_FILE = Path(__file__).resolve().parents[2] / "data" / "passkeys.json"
 
 # In-memory intent store, keyed by intent_id. Insertion order = creation order.
 INTENTS: dict[str, dict] = {}
-# intent_id -> {"assertion": <the browser's assertion JSON>, "credential_id": str}
+# intent_id -> {"assertion": <the browser's assertion JSON>, "credential_id": str, "hash": signed hash}
 SIGNATURES: dict[str, dict] = {}
 # user handle -> list of {"credential_id", "public_key", "sign_count", "user", "created_at"}
 PASSKEYS: dict[str, list[dict]] | None = None  # loaded lazily from PASSKEY_FILE
 # user handle -> registration challenge bytes (one in flight per user)
 REG_CHALLENGES: dict[str, bytes] = {}
+
+
+def _webauthn():
+    """py_webauthn, imported lazily so the app (and every mock endpoint) starts without it.
+    Call this BEFORE any try/except around verification, so a missing package is a 501, not
+    an "invalid" signature."""
+    try:
+        import webauthn
+        from webauthn.helpers import structs
+    except ImportError:
+        raise HTTPException(501, "signing needs the webauthn package: install webauthn "
+                                 "(pip install -r requirements.txt), or set MOCK_SIGNING=1")
+    return webauthn, structs
+
+
+def bytes_to_base64url(b: bytes) -> str:
+    return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+
+def base64url_to_bytes(s: str) -> bytes:
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
 
 
 def _now() -> str:
@@ -79,27 +95,29 @@ def _find_credential(credential_id: str) -> dict | None:
 
 
 def register_options(user: str) -> dict:
-    existing = [PublicKeyCredentialDescriptor(id=base64url_to_bytes(c["credential_id"]))
+    wa, st = _webauthn()
+    existing = [st.PublicKeyCredentialDescriptor(id=base64url_to_bytes(c["credential_id"]))
                 for c in _passkeys().get(user, [])]
-    opts = generate_registration_options(
+    opts = wa.generate_registration_options(
         rp_id=_rp_id(), rp_name=RP_NAME, user_name=user, user_id=user.encode(), user_display_name=user,
-        authenticator_selection=AuthenticatorSelectionCriteria(
-            resident_key=ResidentKeyRequirement.PREFERRED,
-            user_verification=UserVerificationRequirement.REQUIRED),
+        authenticator_selection=st.AuthenticatorSelectionCriteria(
+            resident_key=st.ResidentKeyRequirement.PREFERRED,
+            user_verification=st.UserVerificationRequirement.REQUIRED),
         exclude_credentials=existing)
     REG_CHALLENGES[user] = opts.challenge
-    return json.loads(options_to_json(opts))
+    return json.loads(wa.options_to_json(opts))
 
 
 def register_verify(body: dict) -> dict:
     """body = {"user": "judge-1", "credential": <startRegistration() result>}."""
+    wa, _ = _webauthn()
     user = body.get("user") or "judge-1"
     credential = body.get("credential") or body
     challenge = REG_CHALLENGES.pop(user, None)
     if challenge is None:
         raise HTTPException(400, f"no registration in progress for {user}; call /passkeys/register/options first")
     try:
-        v = verify_registration_response(credential=credential, expected_challenge=challenge,
+        v = wa.verify_registration_response(credential=credential, expected_challenge=challenge,
                                          expected_rp_id=_rp_id(), expected_origin=_origin(),
                                          require_user_verification=True)
     except Exception as e:
@@ -114,7 +132,7 @@ def register_verify(body: dict) -> dict:
 
 # ---------- intents
 
-def _load_decision(decision_id: str) -> dict:
+def load_decision(decision_id: str) -> dict:
     """The stored Decision. Uses decision.api.get_decision() once Navneet adds it; while the
     decision module is mocked, the fixture decisions are the store."""
     getter = getattr(decision_api, "get_decision", None)
@@ -152,7 +170,7 @@ def hash_of(intent: dict) -> str:
 
 def create_intent(decision_id: str, idea_id: str) -> dict:
     """Terms come ONLY from the stored Decision's idea; the client sends ids, never numbers."""
-    decision = _load_decision(decision_id)
+    decision = load_decision(decision_id)
     idea = next((i for i in decision.get("ideas", []) if i["idea_id"] == idea_id), None)
     if idea is None:
         raise HTTPException(404, f"idea {idea_id} is not in decision {decision_id}")
@@ -201,21 +219,23 @@ def latest_pending() -> dict | None:
 # ---------- signing
 
 def sign_options(intent_id: str) -> dict:
+    wa, st = _webauthn()
     intent = _get_intent(intent_id)
     if intent["status"] != "pending":
         raise HTTPException(409, f"intent {intent_id} is {intent['status']}, not pending")
     creds = [c for cs in _passkeys().values() for c in cs]
     if not creds:
         raise HTTPException(409, "no passkey registered; open /register first")
-    opts = generate_authentication_options(
+    opts = wa.generate_authentication_options(
         rp_id=_rp_id(), challenge=bytes.fromhex(hash_of(intent)),
-        allow_credentials=[PublicKeyCredentialDescriptor(id=base64url_to_bytes(c["credential_id"])) for c in creds],
-        user_verification=UserVerificationRequirement.REQUIRED)
-    return json.loads(options_to_json(opts))
+        allow_credentials=[st.PublicKeyCredentialDescriptor(id=base64url_to_bytes(c["credential_id"])) for c in creds],
+        user_verification=st.UserVerificationRequirement.REQUIRED)
+    return json.loads(wa.options_to_json(opts))
 
 
 def _verify(assertion: dict, expected_hash: str, cred: dict, sign_count: int):
-    return verify_authentication_response(
+    wa, _ = _webauthn()
+    return wa.verify_authentication_response(
         credential=assertion, expected_challenge=bytes.fromhex(expected_hash),
         expected_rp_id=_rp_id(), expected_origin=_origin(),
         credential_public_key=base64url_to_bytes(cred["public_key"]),
@@ -231,6 +251,7 @@ def _invalid(intent: dict, reason: str) -> dict:
 
 def sign(intent_id: str, assertion: dict) -> dict:
     """Recompute the hash from the stored terms and verify the passkey assertion against it."""
+    _webauthn()  # 501 if missing, before the try below could turn it into "invalid"
     intent = _get_intent(intent_id)
     if intent["status"] != "pending":
         raise HTTPException(409, f"intent {intent_id} is {intent['status']}, not pending")
@@ -245,12 +266,18 @@ def sign(intent_id: str, assertion: dict) -> dict:
 
     cred["sign_count"] = v.new_sign_count
     _save_passkeys()
-    SIGNATURES[intent_id] = {"assertion": assertion, "credential_id": cred["credential_id"]}
+    SIGNATURES[intent_id] = {"assertion": assertion, "credential_id": cred["credential_id"], "hash": expected}
     intent.update(status="signed", signed_by=cred["user"], signed_at=_now(), credential_id=cred["credential_id"])
     events.log_event("intent_signed", intent["case_id"], "human",
                      {"intent_id": intent_id, "hash": expected, "signed_by": cred["user"],
                       "credential_id": cred["credential_id"]})
     return intent
+
+
+def signed_hash(intent_id: str) -> str | None:
+    """The hash the human's passkey actually signed (the verified challenge), or None."""
+    sig = SIGNATURES.get(intent_id)
+    return sig["hash"] if sig else None
 
 
 # ---------- tamper test
@@ -266,6 +293,7 @@ def _set_path(obj: dict, path: str, value):
 
 def signature_valid_for(intent: dict) -> tuple[bool, str]:
     """Re-verify the stored assertion against the hash of `intent` as it stands now."""
+    _webauthn()  # 501 if missing, before the try below could turn it into "not valid"
     sig = SIGNATURES.get(intent["intent_id"])
     if sig is None:
         return False, "intent has no stored signature"
