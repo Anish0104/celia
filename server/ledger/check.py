@@ -12,12 +12,12 @@ import time
 
 from dotenv import load_dotenv
 
-load_dotenv()
 os.environ["MOCK_LEDGER"] = "0"
 os.environ["MV_STATE_DIR"] = tempfile.mkdtemp(prefix="ledger_check_")  # keep scratch files out of data/
 
 
 def main() -> int:
+    load_dotenv()  # here, not at import: tests import this module
     # the scratch database needs a user that may create and drop it: the admin user when there is one
     uri = (os.getenv("MONGODB_ADMIN_URI") or os.getenv("MONGODB_URI") or "").strip()
     if not uri:

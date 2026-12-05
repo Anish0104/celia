@@ -49,7 +49,9 @@ def test_slider_flips_into_abstain(real):
     high = real.decide(case(), {"p_default": 0.35}, as_of=AS_OF)
     assert low["winner_id"] == "idea_plan3" and not low["abstain"]
     assert high["abstain"] and high["winner_id"] is None and high["slider_winner_id"] == "idea_disc10"
-    assert "flips" in high["abstain_reason"]
+    assert high["abstain_kind"] == "slider_flip"
+    assert high["abstain_reason"].startswith("With your risk setting this is a close call.")
+    assert "suggested_id" not in high
 
 
 def test_disallowed_never_wins(real, monkeypatch):
@@ -80,7 +82,8 @@ def test_abstain_rule_in_decide(real, monkeypatch):
         return a + [twin]
     monkeypatch.setattr(I, "fixed", twins)
     d = real.decide(case(), as_of=AS_OF)
-    assert d["abstain"] and d["winner_id"] is None and "within $1,000" in d["abstain_reason"]
+    assert d["abstain"] and d["winner_id"] is None and d["abstain_kind"] == "near_tie"
+    assert "within $1,000 of each other" in d["abstain_reason"]
     assert d["trust"]["needs_human"] is True
 
 

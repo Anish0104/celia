@@ -14,10 +14,10 @@ import sys
 
 from dotenv import load_dotenv
 
-load_dotenv()
 
 
 def main() -> int:
+    load_dotenv()  # here, not at import: tests import this module
     from pymongo import MongoClient
     from server.ledger import guards as G
     admin_uri, app_uri = os.getenv("MONGODB_ADMIN_URI", "").strip(), os.getenv("MONGODB_URI", "").strip()

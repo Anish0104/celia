@@ -68,11 +68,29 @@ def sign(seq: int, head_hash: str) -> dict:
             "public_key": public_hex(key), "key_source": source}
 
 
+def retired_keys() -> dict[str, int]:
+    """LEDGER_RETIRED_KEYS="pubhex:max_seq,...": keys we used before a rotation. Each is trusted only for
+    checkpoints up to the seq where it was retired (the new key signed the head at that moment)."""
+    out = {}
+    for item in os.getenv("LEDGER_RETIRED_KEYS", "").split(","):
+        if ":" in item:
+            pub, seq = item.strip().rsplit(":", 1)
+            try:
+                out[pub.strip().lower()] = int(seq)
+            except ValueError:
+                continue
+    return out
+
+
 def verify_signature(cp: dict) -> bool:
-    """True only if the checkpoint is signed by OUR current key (a re-signed forgery fails)."""
+    """True if the checkpoint is signed by our current key, or by a retired key for a checkpoint made
+    before that key was retired. Any other key (a re-signed forgery) fails."""
     key, _ = signing_key()
-    if cp.get("public_key") != public_hex(key):
-        return False
+    pub = (cp.get("public_key") or "").lower()
+    if pub != public_hex(key):
+        limit = retired_keys().get(pub)
+        if limit is None or int(cp.get("seq", 0)) > limit:
+            return False
     try:
         Ed25519PublicKey.from_public_bytes(bytes.fromhex(cp["public_key"])).verify(
             bytes.fromhex(cp.get("signature", "")), checkpoint_message(cp["seq"], cp["head_hash"]))
