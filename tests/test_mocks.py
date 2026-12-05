@@ -36,7 +36,10 @@ def test_trust():
     C.Trust.model_validate(client.get("/trust").json())
 
 
-def test_intent_flow():
+def test_intent_flow(monkeypatch):
+    # Fixture flow: an empty assertion only "signs" against the mock. Real signing is tested
+    # with a genuine passkey in server/signing/tests.
+    monkeypatch.setenv("MOCK_SIGNING", "1")
     i = client.post("/intents", json={"decision_id": "dec_9a1", "idea_id": "idea_plan3"}).json()
     C.Intent.model_validate(i)
     s = client.post(f"/intents/{i['intent_id']}/sign", json={}).json()

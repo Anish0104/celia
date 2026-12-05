@@ -74,6 +74,8 @@ These shapes are agreed at the 11:00 kickoff and locked by 11:45. They live in c
 
 Rules (v1): `max_discount` ≤ 10% · `no_collections_loyal` (no collections if `years_as_customer` ≥ 5) · `max_plan_months` ≤ 6 · `payee_on_file` (money only to the account on file) · `refund_needs_signature` · `amount_le_invoice`.
 
+Optional `"needs_signature": true` is set for `refund_or_credit` ideas; the decision engine must then set `needs_human = true` even under the trust limit.
+
 ## 4. Trust (Trust Engine, JUVANA)
 
 ```json

@@ -22,3 +22,6 @@ data/raw/
 
 .DS_Store
 .vscode/settings.json
+
+# passkeys registered on this machine (runtime state)
+data/passkeys.json
