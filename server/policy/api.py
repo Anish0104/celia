@@ -90,6 +90,50 @@ def payee_on_file(idea: dict, case: dict) -> dict | None:
     return None
 
 
+PAYEE_REASONS = {"mismatch": "Doesn't match the verified account on file",
+                 "cooling_off": "New account, in 72-hour cooling-off"}
+
+
+def _bank_id(s) -> str:
+    return re.sub(r"[^0-9A-Za-z]", "", str(s or ""))
+
+
+def _destination(idea: dict) -> tuple[str, str] | None:
+    """(account, routing) the idea would send money to, if it names an account other than "the
+    account on file"."""
+    account, routing = None, ""
+    for path, value in _payee_values(idea):
+        key = path.rsplit(".", 1)[-1].lower()
+        if "routing" in key:
+            routing = _bank_id(value)
+        elif str(value) != ON_FILE and account is None:
+            account = _bank_id(value)
+    return (account, routing) if account else None
+
+
+def payee_status(customer_id: str, account: str, routing: str) -> str | None:
+    """POST /payees/check (Navneet's encrypted payee registry) -> verified | mismatch | cooling_off |
+    unknown_customer, or None when the registry can't be reached (payee_on_file still guards then)."""
+    if mocked("ledger"):
+        return None
+    try:
+        from server.ledger import api as ledger
+        return ledger.payee_check(customer_id, account, routing)["status"]
+    except Exception:  # noqa: BLE001 - registry not set up / MongoDB down
+        return None
+
+
+def payee_verified(idea: dict, case: dict) -> dict | None:
+    """Any payment or refund to an account the payee registry calls a mismatch, or that is new and
+    still in its 72-hour cooling-off, is blocked."""
+    dest = _destination(idea)
+    customer_id = (case.get("customer") or {}).get("id")
+    if not dest or not customer_id:
+        return None
+    reason = PAYEE_REASONS.get(payee_status(customer_id, *dest) or "")
+    return {"rule": "payee_verified", "message": reason} if reason else None
+
+
 def refund_needs_signature(idea: dict, case: dict) -> dict | None:
     """Never blocks. Refunds are allowed but are never auto-approved; check() marks
     needs_signature=True so the decision always goes to a human passkey signature."""
@@ -107,7 +151,7 @@ def amount_le_invoice(idea: dict, case: dict) -> dict | None:
     return None
 
 
-RULES = [max_discount, no_collections_loyal, max_plan_months, payee_on_file,
+RULES = [max_discount, no_collections_loyal, max_plan_months, payee_on_file, payee_verified,
          refund_needs_signature, amount_le_invoice]
 
 

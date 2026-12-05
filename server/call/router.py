@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from server.call import api
@@ -67,9 +67,11 @@ def end(body: CallIn):
     return api.end(body.call_id)
 
 
-@router.get("/latest")
+@router.get("/latest", responses={204: {"description": "no call yet"}})
 def latest():
-    return api.latest()
+    """The most recent call's state, or 204 (no body) if there is none."""
+    st = api.latest()
+    return Response(status_code=204) if st is None else st
 
 
 @router.get("/{call_id}")

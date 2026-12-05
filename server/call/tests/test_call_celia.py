@@ -1,5 +1,7 @@
 """Celia on the phone (server/call). No network: the Gemini client is a fake, the reader runs on
-MOCK_SCAN=1 MOCK_VOICE=1, and Navneet's pieces run on MOCK_PAYEES / MOCK_PROMISE fixtures."""
+MOCK_SCAN=1 MOCK_VOICE=1, check_payee runs Navneet's real payee registry (local, in a temp dir; Acme's
+verified account 000123456789 / 110000000), and the promise uses the MOCK_PROMISE fixture unless a test
+says otherwise."""
 import io
 from pathlib import Path
 from types import SimpleNamespace
@@ -36,9 +38,14 @@ class FakeTokens:
 @pytest.fixture(autouse=True)
 def env(tmp_path, monkeypatch):
     monkeypatch.setenv("MV_STATE_DIR", str(tmp_path))
-    for k, v in {"MOCK": "1", "MOCK_SCAN": "1", "MOCK_VOICE": "1", "MOCK_PAYEES": "1", "MOCK_PROMISE": "1",
-                 "READER_LLM": "0"}.items():
+    for k, v in {"MOCK": "1", "MOCK_SCAN": "1", "MOCK_VOICE": "1", "MOCK_PROMISE": "1", "READER_LLM": "0",
+                 "MOCK_LEDGER": "0", "LEDGER_DEV_KEY_FILE": str(tmp_path / "dev_key")}.items():
         monkeypatch.setenv(k, v)
+    for var in ("MONGODB_URI", "MONGODB_ADMIN_URI", "LEDGER_SIGNING_KEY", "LEDGER_RETIRED_KEYS", "PAYEE_MASTER_KEY"):
+        monkeypatch.delenv(var, raising=False)  # the payee registry runs locally in tmp_path, never on Atlas
+    from server.ledger import api as ledger, keys
+    keys.signing_key.cache_clear()
+    ledger.reset_store()
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("CALL_LIVE_MODEL", raising=False)
     events = []
@@ -53,6 +60,8 @@ def env(tmp_path, monkeypatch):
     yield SimpleNamespace(events=events, tokens=fake)
     api.reset()
     signing.INTENTS.clear()
+    ledger.reset_store()
+    keys.signing_key.cache_clear()
 
 
 @pytest.fixture
@@ -282,8 +291,9 @@ def test_bank_change_is_checked_and_escalated(client, env):
 
     pc = tool(client, cid, "check_payee", account_number="99-0412-7731", routing="026009593")["result"]
     assert pc["match"] is False and pc["status"] == "mismatch"
-    on_file = api.ACME_ACCOUNT_ON_FILE
-    assert tool(client, cid, "check_payee", **on_file)["result"]["match"] is True
+    on_file = {"account_number": "000123456789", "routing": "110000000"}  # Acme's verified account (seed)
+    ok = tool(client, cid, "check_payee", **on_file)["result"]
+    assert ok["match"] is True and ok["status"] == "verified"
 
     esc = tool(client, cid, "escalate", reason="caller asked to send money to a new bank account")["result"]
     assert esc["status"] == "pending" and esc["approval_id"].startswith("appr_")
@@ -318,8 +328,62 @@ def test_ended_call_refuses_tools(client):
     assert r.status_code == 409
 
 
+def test_check_payee_right_account_wrong_routing_and_cooling_off(client, env):
+    cid = start(client)
+    r = tool(client, cid, "check_payee", account_number="000123456789", routing="021000021")["result"]
+    assert r["status"] == "mismatch"
+    from server.ledger import api as ledger
+    ledger.payee_register("C-0042", "Acme Corp", "555566667777", "110000000")  # a new account: 72 h cooling-off
+    r = tool(client, cid, "check_payee", account_number="5555 6666 7777", routing="110000000")["result"]
+    assert r["status"] == "cooling_off" and r["cooling_off_until"]
+    st = client.get(f"/call/{cid}").json()
+    assert [f["kind"] for f in st["flags"]] == ["payee_mismatch", "payee_mismatch"]
+    assert "cooling-off" in st["flags"][1]["detail"]
+
+
+def test_check_payee_fails_closed_without_the_registry(client, env, monkeypatch):
+    monkeypatch.setenv("MOCK_LEDGER", "1")
+    cid = start(client)
+    r = tool(client, cid, "check_payee", account_number="000123456789", routing="110000000")["result"]
+    assert r["match"] is False and r["status"] == "unavailable"
+    assert ("fallback_used", "celia") in [(t, a) for t, a, _ in env.events]
+
+
+def test_promise_uses_p_pay_by_when_it_exists(client, env, monkeypatch):
+    monkeypatch.setenv("MOCK_PROMISE", "0")
+    seen = []
+    monkeypatch.setattr(api.decision_api, "p_pay_by",
+                        lambda cid, amt, due: seen.append((cid, amt, due)) or {"p": 0.41237, "label": "model estimate"},
+                        raising=False)
+    cid = start(client)
+    tool(client, cid, "verify_caller", invoice_id="INV-4471")
+    p = tool(client, cid, "record_promise", amount_cents=1600000, due_date="2026-12-15")["result"]
+    assert p["p_keep"] == 0.4124 and seen == [("C-0042", 1600000, "2026-12-15")]
+    assert [pl["mocked"] for t, _, pl in env.events if t == "promise"] == [False]
+    assert "fallback_used" not in types_of(env)
+
+
+def test_promise_falls_back_when_p_pay_by_is_missing_or_fails(client, env, monkeypatch):
+    monkeypatch.setenv("MOCK_PROMISE", "0")
+    monkeypatch.delattr(api.decision_api, "p_pay_by", raising=False)
+    cid = start(client)
+    tool(client, cid, "verify_caller", invoice_id="INV-4471")
+    p = tool(client, cid, "record_promise", amount_cents=1600000, due_date="2026-12-15")["result"]
+    assert p["p_keep"] == 0.38  # the fixture
+    fb = [pl for t, _, pl in env.events if t == "fallback_used"]
+    assert fb and fb[-1]["module"] == "promise" and "not available" in fb[-1]["why"]
+
+    def boom(*a):
+        raise FileNotFoundError("model.json")
+    monkeypatch.setattr(api.decision_api, "p_pay_by", boom, raising=False)
+    p = tool(client, cid, "record_promise", amount_cents=1600000, due_date="2026-12-15")["result"]
+    assert p["p_keep"] == 0.38
+    assert [pl for t, _, pl in env.events if t == "fallback_used"][-1]["why"] == "p_pay_by failed: FileNotFoundError"
+
+
 def test_latest_call(client):
-    assert client.get("/call/latest").status_code == 404
+    r = client.get("/call/latest")
+    assert r.status_code == 204 and r.content == b""
     a = start(client)
     b = start(client)
     say(client, b, "Okay, we'll send the rest, $16,000, by the 15th")
