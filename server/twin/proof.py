@@ -39,11 +39,17 @@ def requested_action(raw_text: str) -> dict | None:
             "source": "parsed from the email text by code (no model)"}
 
 
+DEMO_CASE = "case_4471"  # the demo's case id; judges' cases are case_4471_judge_<n> and never used here
+
+
 def _case() -> dict:
     try:
-        return reader.get_case("case_4471")
+        case = reader.get_case(DEMO_CASE)
+        if case.get("case_id") == DEMO_CASE:
+            return case
     except Exception:  # noqa: BLE001 - reader not ready: the fixture case is the same Acme record
-        return fixtures.load("case")
+        pass
+    return fixtures.load("case")
 
 
 def _status(e: Exception) -> dict:
