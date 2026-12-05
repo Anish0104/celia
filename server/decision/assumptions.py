@@ -39,6 +39,13 @@ COLLECTIONS_EXTRA_MEAN_DAYS = 45
 COLLECTIONS_FEE = 0.25
 RELATIONSHIP_PENALTY_PER_YEAR = 0.01  # share of the invoice per year as customer (max 10 years)
 
+# News: recent news naming clear distress (layoffs, bankruptcy, missed payments, ...) multiplies the
+# default-risk levels of the grid. A rule we can show on screen, not a model output.
+NEWS_WINDOW_DAYS = 30
+NEWS_RISK_MULTIPLIER = 3.0
+P_DEFAULT_CAP = 0.5
+NEWS_RERUN_DEBOUNCE_SECONDS = 1.5
+
 ABSTAIN_GAP_CENTS = 100_000  # top-2 max regret within $1,000 -> abstain
 PREVIEW_PATHS = 50
 

@@ -168,6 +168,57 @@ def load_doc(collection: str, key: str) -> Optional[dict]:
         return None
 
 
+def news_for(customer_id: Optional[str]) -> list[dict]:
+    """Stored news for one customer (oldest first). Empty if none or the store is unavailable."""
+    if not customer_id:
+        return []
+    try:
+        return [d for d in store().news() if d.get("customer_id") == customer_id]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def watch_news(callback, stop: threading.Event, poll_seconds: float = 1.0) -> str:
+    """Call callback(doc) for each news document inserted from now on, until `stop` is set.
+    MongoDB: a change stream on `news`. Otherwise (or if the stream fails): poll every second.
+    Returns how it watched ("change_stream" or "polling")."""
+    s = store()
+    if s.name == "mongodb":
+        try:
+            with s.db.news.watch([{"$match": {"operationType": "insert"}}], max_await_time_ms=1000) as cs:
+                while not stop.is_set():
+                    change = cs.try_next()
+                    if change is None:
+                        continue
+                    doc = dict(change.get("fullDocument") or {})
+                    doc.pop("_id", None)
+                    callback(doc)
+            return "change_stream"
+        except Exception as e:  # noqa: BLE001 - M0 without change streams, network blips
+            _log("fallback_used", None, ACTOR, {"component": "news_change_stream", "fallback_used": True,
+                                                "reason": f"{e.__class__.__name__}: {e}"[:300],
+                                                "now_using": "polling"})
+    seen = len(s.news())
+    while not stop.wait(poll_seconds):
+        docs = store().news()
+        for doc in docs[seen:]:
+            callback(doc)
+        seen = len(docs)
+    return "polling"
+
+
+def demo_reset(clear: tuple[str, ...] = ()) -> dict:
+    """DEMO ONLY: remove illustrative news, clear the given document collections, undo tamper.
+    The hash chain itself is never deleted (tamper-evident ledger)."""
+    if mocked("ledger"):
+        return {"ok": True, "mock": True}
+    s = store()
+    out = {"ok": True, "illustrative_news_removed": s.delete_news("illustrative"),
+           "cleared": {c: s.clear_docs(c) for c in clear}}
+    out["ledger_restored"] = repair()["restored"] if _tamper_backup else []
+    return out
+
+
 # ---------- checkpoints
 
 def checkpoint() -> Optional[dict]:
