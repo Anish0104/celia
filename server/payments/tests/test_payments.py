@@ -4,6 +4,8 @@ import base64
 import pytest
 from fastapi.testclient import TestClient
 
+pytest.importorskip("webauthn")  # the software passkey needs its cbor2 + cryptography
+
 from server.learning import api as learning_api
 from server.main import app
 from server.payments import api as payments
