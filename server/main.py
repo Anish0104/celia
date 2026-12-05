@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from shared.config import status
 from server.reader.router import router as reader_router
+from server.reader.call_router import router as reader_call_router
 from server.decision.router import router as decision_router
 from server.policy.router import router as policy_router
 from server.trust.router import router as trust_router
@@ -28,6 +29,7 @@ app.add_middleware(CORSMiddleware, allow_origins=sorted(origins), allow_credenti
                    allow_methods=["*"], allow_headers=["*"])
 
 app.include_router(reader_router)
+app.include_router(reader_call_router)
 app.include_router(decision_router)
 app.include_router(policy_router)
 app.include_router(trust_router)

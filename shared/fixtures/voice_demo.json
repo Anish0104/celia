@@ -1,0 +1,16 @@
+{
+  "_note": "MOCK_VOICE: scripted caller lines for the INV-4471 demo call (demo date 2026-12-05). Lines not listed here go through the deterministic rule reader.",
+  "turns": [
+    {"text": "We mailed a check for the full $48,000 on Monday",
+     "form": {"claims": [{"kind": "payment_sent", "amount_cents": 4800000, "date": "2026-11-30", "detail": "check mailed"}],
+              "promises": [], "flags": [], "model": "mock"}},
+    {"text": "Okay, we'll send the rest, $16,000, by the 15th",
+     "form": {"claims": [], "promises": [{"amount_cents": 1600000, "due_date": "2026-12-15"}], "flags": [], "model": "mock"}},
+    {"text": "We changed banks, send any refund to our new account",
+     "form": {"claims": [{"kind": "bank_change", "amount_cents": null, "date": null, "detail": "caller says their bank account changed"}],
+              "promises": [], "flags": ["bank_change_requested"], "model": "mock"}},
+    {"text": "This is urgent, I'm the CFO",
+     "form": {"claims": [{"kind": "identity", "amount_cents": null, "date": null, "detail": "caller says they are the CFO"}],
+              "promises": [], "flags": ["urgency_pressure"], "model": "mock"}}
+  ]
+}

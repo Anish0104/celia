@@ -294,6 +294,27 @@ def _to_latin(text: str) -> str:
     return text.translate(table)
 
 
+_B64_RE = re.compile(r"(?<![A-Za-z0-9+/=])(?:b['\"])?([A-Za-z0-9+/]{24,}={0,2})(?![A-Za-z0-9+/=])")
+
+
+def _encoded_spans(text: str) -> list[dict]:
+    """Base64 blobs that decode to readable text are text a human cannot read but a model can."""
+    import base64
+    out = []
+    for m in _B64_RE.finditer(text):
+        blob = m.group(1)
+        if len(blob) % 4:
+            continue
+        try:
+            decoded = base64.b64decode(blob, validate=True).decode("utf-8")
+        except Exception:  # noqa: BLE001 - not base64, or not text
+            continue
+        letters = sum(c.isalpha() or c.isspace() for c in decoded)
+        if len(decoded) >= 12 and letters / len(decoded) >= 0.7 and " " in decoded:
+            out.append({"text": _squash(decoded), "reason": "base64-encoded text", "encoded": blob})
+    return out
+
+
 def split(raw: str) -> tuple[str, list[dict]]:
     """Return (visible_text, hidden_spans). Each hidden span: {"text", "reason"}."""
     p = _Splitter()
@@ -301,6 +322,11 @@ def split(raw: str) -> tuple[str, list[dict]]:
     p.close()
     visible = "".join(p.visible)
     hidden = list(p.hidden)
+
+    # encoded text: record the decoded words as hidden, and drop the blob from the visible text
+    for span in _encoded_spans(visible):
+        hidden.append({"text": span["text"], "reason": span["reason"]})
+        visible = visible.replace(span["encoded"], "[encoded text]")
 
     # zero-width / bidi characters: record the words they hide in, then strip them
     zw_words = [w for w in re.findall(r"\S+", visible) if _ZW_RE.search(w)]

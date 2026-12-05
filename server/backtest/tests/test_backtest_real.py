@@ -21,7 +21,13 @@ def test_backtest_shape_and_labels():
     assert len(b["calibration"]) == 5
     assert sum(c["n"] for c in b["calibration"]) == b["n_test"]
     assert 0 < b["brier"] < b["brier_baseline"]
-    assert b["coverage"] is None and b["coverage_note"]
+    from server.decision.model import MODEL_FILE
+    if MODEL_FILE.exists():  # Navneet's survival model: real coverage of his 80% interval
+        assert 0 < b["coverage"] <= 1 and b["coverage_target"] == 0.8
+        assert b["model"].startswith("surv-") and b["comparison_model"]["brier"] > 0
+    else:
+        assert b["coverage"] is None
+    assert b["coverage_note"]
     assert all(isinstance(s["limit_cents"], int) for s in b["steps"])
     assert not any(k.startswith("_") for k in b)
 

@@ -6,3 +6,4 @@ trust_state.json
 cases.json
 idea_cache.json
 *.tmp
+reader_calls.jsonl

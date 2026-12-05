@@ -1,7 +1,10 @@
-"""Forecast model for the backtest: P(paid on time) for one invoice.
+"""Forecast model for the backtest: P(paid on time) for one invoice, plus the 80% pay interval.
 
-Navneet's fitted survival model (server/decision/model.json) is not available through a public
-interface yet, so this is the FALLBACK MODEL: logistic regression fitted on data/ar_train.csv ONLY.
+PRIMARY: Navneet's survival model (server/decision/model.py + model.json, Weibull AFT fitted on
+ar_train.csv). P(paid on time) = P(days to settle <= payment terms) = 1 - S(terms); the interval is his
+split-conformal one, median x exp(+-q_log). Used whenever model.json exists.
+
+FALLBACK MODEL (no model.json): logistic regression fitted on data/ar_train.csv ONLY.
 
 Features, all known on the invoice date (no peeking ahead):
   log(1 + InvoiceAmount), Disputed, PaperlessBill == Electronic,
@@ -83,14 +86,58 @@ class Logistic:
         return 1 / (1 + np.exp(-Z @ self.w))
 
 
+SURV_FEATURES = ["log_amount", "disputed", "electronic", "prior_avg_days_late", "has_prior"]
+
+
+def _survival() -> tuple | None:
+    """Navneet's fitted model through his public module, or None if it is not fitted."""
+    try:
+        from server.decision import model as surv
+        m, params = surv.load()
+    except Exception:  # noqa: BLE001 - his module missing or broken: use the fallback
+        return None
+    if not params or not hasattr(m, "_lam_rho"):
+        return None
+    return m, params
+
+
+def survival_predict(rows: pd.DataFrame, m, params: dict) -> pd.DataFrame:
+    """P(paid on time) and the conformal pay interval for each row, from the survival model."""
+    import math
+    rows = rows.copy()
+    q = params["conformal"]["q_log"]
+    p, lo, hi = [], [], []
+    for _, r in rows.iterrows():
+        # same clipping to the training range that Navneet's case_features applies
+        f = {k: float(min(max(r[k], params["ranges"][k][0]), params["ranges"][k][1])) for k in SURV_FEATURES}
+        lam, rho = m._lam_rho(f)
+        terms = max(1, (r["DueDate"] - r["InvoiceDate"]).days)
+        p.append(1 - math.exp(-((terms / lam) ** rho)))
+        med = m.median_total(f)
+        lo.append(med * math.exp(-q))
+        hi.append(med * math.exp(q))
+    rows["p_on_time"], rows["interval_lo_days"], rows["interval_hi_days"] = p, lo, hi
+    return rows
+
+
 def fit_and_predict() -> dict:
-    """Fit on train only; predict every test row. Returns train/test frames with p_on_time."""
+    """Predict every test row with a model fitted on train only. Returns train/test frames with p_on_time."""
     train, test = load_split()
     train_f = add_features(train, train)
     # test rows may use anything settled before their date (train + earlier test rows): what a live
     # system would know. Model parameters still come from train only.
     test_f = add_features(test, pd.concat([train, test]))
-    model = Logistic().fit(train_f[FEATURES].to_numpy(), train_f["paid_on_time"].to_numpy())
-    test_f["p_on_time"] = model.predict(test_f[FEATURES].to_numpy())
-    train_f["p_on_time"] = model.predict(train_f[FEATURES].to_numpy())
-    return {"train": train_f, "test": test_f, "model": model, "model_name": MODEL_NAME}
+    fallback = Logistic().fit(train_f[FEATURES].to_numpy(), train_f["paid_on_time"].to_numpy())
+    fallback_p = fallback.predict(test_f[FEATURES].to_numpy())
+
+    surv = _survival()
+    if surv:
+        m, params = surv
+        test_f = survival_predict(test_f, m, params)
+        test_f["p_fallback"] = fallback_p
+        return {"train": train_f, "test": test_f, "model": m, "params": params,
+                "model_name": f"{params.get('model_version', 'survival')}: {params.get('label', '')}".strip(),
+                "fallback_name": MODEL_NAME}
+    test_f["p_on_time"] = fallback_p
+    return {"train": train_f, "test": test_f, "model": fallback, "params": None, "model_name": MODEL_NAME,
+            "fallback_name": None}

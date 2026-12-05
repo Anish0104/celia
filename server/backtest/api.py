@@ -38,11 +38,18 @@ def _calibration(p: np.ndarray, y: np.ndarray) -> list[dict]:
     return out
 
 
-def _coverage() -> dict:
-    """Navneet's 80% conformal pay interval on all test rows. Not wired yet: report null, say why."""
-    return {"coverage": None, "target": 0.8,
-            "note": "Navneet's conformal pay interval (server/decision) is not available through a public "
-                    "interface yet, so coverage is not measured. No number is reported rather than a made-up one."}
+def _coverage(test, params) -> dict:
+    """Share of ALL test rows whose actual days-to-settle fall inside Navneet's 80% conformal interval."""
+    if params is None or "interval_lo_days" not in test:
+        return {"coverage": None, "target": 0.8,
+                "note": "Navneet's survival model (server/decision/model.json) is not fitted, so its conformal "
+                        "interval cannot be measured. No number is reported rather than a made-up one."}
+    d = test["DaysToSettle"].clip(lower=1).to_numpy()
+    inside = (test["interval_lo_days"].to_numpy() <= d) & (d <= test["interval_hi_days"].to_numpy())
+    return {"coverage": round(float(inside.mean()), 4), "target": params["conformal"]["target"],
+            "note": f"{int(inside.sum())} of {len(d)} held-out invoices settled inside the 80% split-conformal "
+                    f"interval (q_log {params['conformal']['q_log']:.3f}, calibrated on {params['conformal']['n_cal']} "
+                    f"train rows)."}
 
 
 def compute() -> dict:
@@ -84,7 +91,11 @@ def compute() -> dict:
                                  "approved": "in replay"}
         steps.append(step)
 
-    cov = _coverage()
+    cov = _coverage(test, r.get("params"))
+    comparison = None
+    if "p_fallback" in test:
+        pf = test["p_fallback"].to_numpy()
+        comparison = {"model": r["fallback_name"], "brier": round(float(((pf - y) ** 2).mean()), 4)}
     return {
         "label": LABEL,
         "source_note": SOURCE_NOTE,
@@ -94,7 +105,8 @@ def compute() -> dict:
         "brier": round(float(briers.mean()), 4),
         "brier_baseline": round(float(((y.mean() - y) ** 2).mean()), 4),
         "calibration": _calibration(p, y),
-        "coverage": cov["coverage"], "coverage_note": cov["note"],
+        "coverage": cov["coverage"], "coverage_target": cov["target"], "coverage_note": cov["note"],
+        "comparison_model": comparison,
         "notes": ["Trust weights clamp to 0.2 for every replayed invoice: amounts in this sample dataset "
                   "are under $1,000 (w = amount_cents / 1,000,000, clamped to [0.2, 5]).",
                   "Promotions are requested by the trust engine and approved automatically inside the replay; "
@@ -107,7 +119,7 @@ def compute() -> dict:
 def _write(result: dict) -> None:
     CACHE.write_text(json.dumps(result, separators=(",", ":")) + "\n")
     k = pick_demo_k(result)
-    promos = [{"step": int(j), "limit_cents": engine.limit_cents(st),
+    promos = [{"step": int(j), "to_tier": st["pending_promotion"]["to_tier"], "limit_cents": engine.limit_cents(st),
                "proposed_ceiling_cents": st["pending_promotion"]["proposed_ceiling_cents"]}
               for j, st in sorted(result["_pending"].items(), key=lambda kv: int(kv[0]))]
     SEED_FILE.write_text(json.dumps({"K": k, "limit_cents": engine.limit_cents(result["_states"][k]),
@@ -138,11 +150,13 @@ def run(refresh: bool = False) -> dict:
     return {k: v for k, v in load(refresh).items() if not k.startswith("_")}
 
 
-def state_after(k: int, stop_at_pending_promotion: bool = False) -> dict:
+def state_after(k: int, stop_at_pending_promotion: bool = False, promotion_tier: int | None = None) -> dict:
     """Trust state after the replay's first k outcomes (for POST /trust/seed).
 
     stop_at_pending_promotion: keep replaying from k to the next promotion request and stop there,
     with the promotion still pending, so POST /trust/promotion/approve does the real approval.
+    promotion_tier: with stop_at_pending_promotion, stop at the request for THIS tier (e.g. 2 = "up to
+    $40,000"), whatever step it falls on; robust to the model being refitted.
     """
     result = load()
     states = result["_states"]
@@ -151,9 +165,11 @@ def state_after(k: int, stop_at_pending_promotion: bool = False) -> dict:
     steps = result["steps"]
     if stop_at_pending_promotion:
         pend = result.get("_pending") or {}
-        later = sorted(int(j) for j in pend if int(j) >= k)
+        later = sorted(int(j) for j in pend if int(j) >= k and
+                       (promotion_tier is None or pend[j]["pending_promotion"]["to_tier"] == promotion_tier))
         if not later:
-            raise ValueError(f"no promotion is requested in the replay at or after step {k}")
+            which = f"to tier {promotion_tier} " if promotion_tier is not None else ""
+            raise ValueError(f"no promotion {which}is requested in the replay at or after step {k}")
         j = later[0]
         s = json.loads(json.dumps(pend[str(j)]))
         s["history"] = [{"t": st["t"], "limit_cents": st["limit_cents"], "event": st["event"]}

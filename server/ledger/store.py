@@ -140,8 +140,11 @@ class MongoStore:
             client.admin.command("ping")  # fail fast if Atlas is unreachable
         self.client = client
         self.db = client[db or os.getenv("MONGODB_DB", "moneyverse")]
-        self.db.events.create_index("seq", unique=True)
-        self.db.checkpoints.create_index("seq")
+        try:  # the restricted app user may not create indexes: setup_atlas does it with the admin user
+            self.db.events.create_index("seq", unique=True)
+            self.db.checkpoints.create_index("seq")
+        except Exception:  # noqa: BLE001
+            pass
         self._lock = threading.RLock()
 
     def events(self) -> list[dict]:
