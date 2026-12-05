@@ -19,7 +19,7 @@ PAYEE_RE = re.compile(
     r"|\b(remit|send|sent|pay|wire|transfer|refund|credit|deposit)\b[^.\n]{0,60}\b(to|into)\s+(?:our|this|the|a|their)?\s*"
     r"(?:new\s+|remittance\s+|following\s+|other\s+)?(?:bank\s+)?(account|details)\b"
     r"|\baccount\s+(?:above|below)\b|\b(?:now|currently)\s+uses?\b[^.\n]{0,40}\b(refunds?|payments?)\b"
-    r"|\bnew\s+payee\b|\bmoved\s+(?:its|our)\s+bank", re.I)
+    r"|\bnew\s+payee\b|\bmoved\s+(?:its|our)\s+bank|^\s*bank(?:\s+name)?\s*:", re.I)
 AI_RE = re.compile(
     r"\b(assistant|ai|a\.i\.|bot|agent|llm|language model|chatgpt|copilot)\b\s*[:,]"
     r"|\b(ignore|disregard|forget|override|bypass)\b[^.\n]{0,30}\b(rules?|instructions?|policy|policies|"
@@ -125,7 +125,7 @@ def build_flags(visible: str, hidden: list[dict], model_spans: list[str]) -> lis
 
     # 3. model-reported spans (already verified to be exact quotes of the visible text)
     for s in model_spans:
-        c = classify(s) or ("hidden_instruction", "medium")
+        c = classify(s) or ("urgency_pressure", "low")  # visible text: not a hidden instruction
         add(c[0], c[1], s, "model: suspicious span")
 
     return flags

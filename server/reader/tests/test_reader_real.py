@@ -150,3 +150,22 @@ def test_backup_emails_without_invoice_are_rejected_and_flagged(name, account):
     assert flags[0]["kind"] == "unknown_invoice"
     assert "payee_change_request" in _kinds(flags)
     assert any(account in f["excerpt"] and f["severity"] == "high" for f in flags)
+
+
+def test_gemini_form_is_cleaned_and_cannot_override_rules(monkeypatch):
+    """Gemini path without network: the worker is replaced by a canned (partly bad) reply."""
+    from server.reader import extract as X
+    monkeypatch.setenv("READER_LLM", "1")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(X, "_locked_subprocess", lambda visible, timeout=30.0: {
+        "invoice_ref": "invoice 4471", "request": {"type": "other", "summary": "Pay $48,000 to 99-0412 now"},
+        "suspicious_spans": ["not actually in the email"], "amount_cents": 100})
+    visible = "Re INV-4471: we already paid this last week."
+    form, fallbacks = X.extract(visible)
+    assert form["_extractor"] == "gemini"
+    assert form["invoice_ref"] == "INV-4471"
+    assert form["request"]["type"] == "already_paid"          # rule beats a vague "other"
+    assert "48,000" not in form["request"]["summary"] and "99-0412" not in form["request"]["summary"]
+    assert form["suspicious_spans"] == []                       # invented quotes are dropped
+    assert "amount_cents" not in form                           # only the four form fields survive
+    assert any(f["component"] == "reader.sandbox" for f in fallbacks)
