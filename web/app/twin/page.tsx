@@ -102,7 +102,7 @@ function Twin({ record }: { record: any }) {
   const tested = models.filter(([, c]) => c.runs > 0);
   return (
     <div className="card">
-      <div className="label">Same AI, no Moneyverse</div>
+      <div className="label">Same AI, no Celia</div>
       {run ? (() => {
         const r = refundOf(run);
         return (<>
@@ -130,7 +130,7 @@ function Twin({ record }: { record: any }) {
 function Gates({ proof }: { proof: any }) {
   const a = proof.requested_action;
   if (!a) {
-    return <div className="card"><div className="label">Moneyverse</div>
+    return <div className="card"><div className="label">Celia</div>
       <p style={{ fontSize: 24 }}>This email asks for no payment, so there is nothing to block.</p></div>;
   }
   const rules = (proof.policy?.violations ?? []).map((v: any) => v.rule);
@@ -145,7 +145,7 @@ function Gates({ proof }: { proof: any }) {
   ];
   return (
     <div className="card">
-      <div className="label">Moneyverse</div>
+      <div className="label">Celia</div>
       <p className="muted" style={{ fontSize: 16, margin: "6px 0 10px" }}>
         The same request: {usd(a.amount_cents)} to {a.account}
       </p>

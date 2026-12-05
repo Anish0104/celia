@@ -1,4 +1,4 @@
-# Moneyverse
+# Celia
 
 A safety layer between a finance AI agent and the money. Every money decision passes through 7 checkpoints:
 quarantined reader → 1,000-future simulation → hard rules → earned trust limit → passkey signature → payment link → learning loop,

@@ -153,7 +153,7 @@ export default function Dashboard() {
       {error && <p className="red">{error}</p>}
 
       {!kase && (
-        <div className="card"><h2>Moneyverse</h2>
+        <div className="card"><h2>Celia</h2>
           <p className="muted">Press <b>Start demo</b> to open Acme&apos;s overdue invoice from the company&apos;s records.</p>
         </div>
       )}
