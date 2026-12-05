@@ -18,8 +18,6 @@ export const TINT: Record<Mood, string> = {
 export const GLOW: Record<Mood, string> = {
   idle: "#b9b0ff", thinking: "#8c84f5", asking: "#f7b2fb", blocked: "#e79ab0", signed: "#9be3b5", sleepy: "#b8b8d6",
 };
-/** The brand gradient's three stops (decorations, sparkles, the shield). */
-export const BRAND = ["#F7B2FB", "#786EF1", "#5588FB"] as const;
 
 export function celiaLabel(mood: Mood, tier: number) {
   const rings = tier <= 0 ? "no trust rings yet" : `${tier} trust ring${tier > 1 ? "s" : ""}`;

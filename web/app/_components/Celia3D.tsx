@@ -1,12 +1,14 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer, MeshDistortMaterial, Sparkles } from "@react-three/drei";
+import { Environment, Lightformer, MeshDistortMaterial } from "@react-three/drei";
 import * as THREE from "three";
-import { BRAND, GLOW, TINT, type Mood } from "@/lib/celia";
+import { GLOW, TINT, type Mood } from "@/lib/celia";
 
 // Celia in real-time 3D: a soft pearl blob with oval eyes and a small mouth. Always breathing and
-// floating; moods blend over ~500 ms. (Trust rings are drawn by the page around her.) Loaded lazily.
+// floating; moods blend over ~500 ms. Mood effects are plain and neutral: grey thinking dots, a "?"
+// in a thin circle, a clear glass shield, a check mark that draws in. (Trust rings are drawn by the
+// page around her.) Loaded lazily.
 type Props = { mood: Mood; dark: boolean; size: number; onReady?: () => void; onLost?: () => void };
 
 const damp = THREE.MathUtils.damp;
@@ -75,25 +77,36 @@ function useGlowTexture(rgb = "255,255,255") {
   }, [rgb]);
 }
 
-/** "?" in a small brand-gradient bubble (asking). Drawn on a canvas: no font download. */
+/** "?" in a thin circle (asking), drawn white on a canvas and tinted to the ink colour. */
 function useAskTexture() {
   return useMemo(() => {
     const c = document.createElement("canvas");
     c.width = c.height = 128;
     const g = c.getContext("2d")!;
-    const lg = g.createLinearGradient(0, 8, 0, 120);
-    lg.addColorStop(0, BRAND[0]); lg.addColorStop(0.6, BRAND[1]); lg.addColorStop(1, BRAND[2]);
-    g.fillStyle = lg;
-    g.beginPath(); g.arc(64, 60, 50, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.moveTo(40, 98); g.lineTo(30, 124); g.lineTo(62, 106); g.fill();
-    g.fillStyle = "#fff";
-    g.font = "bold 68px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillText("?", 64, 64);
+    g.strokeStyle = g.fillStyle = "#fff";
+    g.lineWidth = 4;
+    g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.stroke();
+    g.font = "300 64px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText("?", 64, 68);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }, []);
 }
+
+/** A check mark as a thin tube; its draw range grows so it draws in. */
+const CHECK_SEGS = 40, CHECK_RADIAL = 8;
+function useCheckGeometry() {
+  return useMemo(() => {
+    const p = new THREE.CurvePath<THREE.Vector3>();
+    const a = new THREE.Vector3(-0.17, 0.0, 0), b = new THREE.Vector3(-0.05, -0.12, 0), c = new THREE.Vector3(0.19, 0.14, 0);
+    p.add(new THREE.LineCurve3(a, b));
+    p.add(new THREE.LineCurve3(b, c));
+    return new THREE.TubeGeometry(p as unknown as THREE.Curve<THREE.Vector3>, CHECK_SEGS, 0.02, CHECK_RADIAL, false);
+  }, []);
+}
+
+const INK = { light: new THREE.Color("#1D1D1F"), dark: new THREE.Color("#F5F5F7") };
 
 function Character({ mood, dark }: { mood: Mood; dark: boolean }) {
   const { gl } = useThree();
@@ -107,11 +120,11 @@ function Character({ mood, dark }: { mood: Mood; dark: boolean }) {
   const flat = useRef<THREE.Mesh>(null!);
   const shield = useRef<THREE.Group>(null!);
   const dots = useRef<THREE.Group>(null!);
-  const glow = useRef<THREE.Sprite>(null!);
-  const glowTex = useGlowTexture();
-  const shadowTex = useGlowTexture("40,30,90");
+  const shadowTex = useGlowTexture("0,0,0");
   const askTex = useAskTexture();
   const ask = useRef<THREE.Sprite>(null!);
+  const checkGeo = useCheckGeometry();
+  const check = useRef<THREE.Mesh>(null!);
   const shadow = useRef<THREE.Mesh>(null!);
   const colors = useMemo(() => ({
     tint: Object.fromEntries(Object.entries(TINT).map(([k, v]) => [k, new THREE.Color(v)])) as Record<Mood, THREE.Color>,
@@ -120,29 +133,22 @@ function Character({ mood, dark }: { mood: Mood; dark: boolean }) {
   const s = useRef({
     tint: new THREE.Color(TINT[mood]), glow: new THREE.Color(GLOW[mood]),
     sx: 1.07, sy: 0.94, distort: 0.3, speed: 1.4, noiseT: 0, eye: 1, mouthX: 1, mouthY: 0.8, lean: 0,
-    impulse: 0, happy: 0, flat: 0, shield: 0, dots: 0, ask: 0, dark: dark ? 1 : 0,
+    impulse: 0, happy: 0, flat: 0, shield: 0, dots: 0, ask: 0, check: 0, dark: dark ? 1 : 0,
     look: new THREE.Vector2(), blinkAt: 2 + Math.random() * 3, blinkStart: -1,
   });
   const pointer = useRef<THREE.Vector2 | null>(null);
-  const [burst, setBurst] = useState(false);
   const prev = useRef(mood);
 
   useEffect(() => {
     if (prev.current === mood) return;
     prev.current = mood;
     s.current.impulse = 1; // squash-and-stretch on every state change
-    setBurst(false);
-    if (mood === "signed") {
-      setBurst(true);
-      const t = setTimeout(() => setBurst(false), 1600);
-      return () => clearTimeout(t);
-    }
   }, [mood]);
 
   // eyes follow the cursor (relative to where Celia is on the page)
   useEffect(() => {
     const move = (e: PointerEvent) => {
-      if (e.pointerType === "touch") return;
+      if (e.pointerType === "touch" || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return; // no position: ignore
       const r = gl.domElement.getBoundingClientRect();
       const x = (e.clientX - (r.left + r.width / 2)) / (window.innerWidth / 2);
       const y = -(e.clientY - (r.top + r.height / 2)) / (window.innerHeight / 2);
@@ -163,6 +169,7 @@ function Character({ mood, dark }: { mood: Mood; dark: boolean }) {
     st.shield = damp(st.shield, mood === "blocked" ? 1 : 0, L, dt);
     st.dots = damp(st.dots, mood === "thinking" ? 1 : 0, L, dt);
     st.ask = damp(st.ask, mood === "asking" ? 1 : 0, L, dt);
+    st.check = mood === "signed" ? Math.min(1, st.check + dt / 0.6) : damp(st.check, 0, L, dt);
     st.dark = damp(st.dark, dark ? 1 : 0, 5, dt);
     st.impulse = damp(st.impulse, 0, 3.2, dt);
     st.noiseT += dt * st.speed;
@@ -217,6 +224,15 @@ function Character({ mood, dark }: { mood: Mood; dark: boolean }) {
     ask.current.visible = st.ask > 0.02;
     ask.current.scale.setScalar(0.62 * st.ask);
     ask.current.position.set(1.05, 1.0 + Math.sin(t * 2.2) * 0.05, 0.4);
+    const ink = dark ? INK.dark : INK.light;
+    (ask.current.material as THREE.SpriteMaterial).color.copy(ink);
+
+    // signed: the check draws in over ~0.6 s (ease-out), then stays while signed
+    check.current.visible = st.check > 0.01;
+    const drawn = 1 - Math.pow(1 - st.check, 3);
+    checkGeo.setDrawRange(0, Math.round(drawn * CHECK_SEGS) * CHECK_RADIAL * 6);
+    check.current.position.set(1.05, 1.0 + Math.sin(t * 2.2) * 0.04, 0.4);
+    (check.current.material as THREE.MeshBasicMaterial).color.copy(ink);
 
     if (mat.current) {
       mat.current.time = st.noiseT;
@@ -225,9 +241,6 @@ function Character({ mood, dark }: { mood: Mood; dark: boolean }) {
       mat.current.emissive.copy(st.glow);
       mat.current.emissiveIntensity = 0.03 + 0.2 * st.dark;
     }
-    const gm = glow.current.material as THREE.SpriteMaterial;
-    gm.color.copy(st.glow);
-    gm.opacity = 0.14 + 0.36 * st.dark + (mood === "asking" || mood === "blocked" ? 0.12 : 0);
   });
 
   return (
@@ -237,9 +250,6 @@ function Character({ mood, dark }: { mood: Mood; dark: boolean }) {
       <meshBasicMaterial map={shadowTex} transparent depthWrite={false} opacity={0.2} />
     </mesh>
     <group ref={root}>
-      <sprite ref={glow} scale={[3.2, 3.2, 1]} position={[0, 0, -1.2]}>
-        <spriteMaterial map={glowTex} transparent depthWrite={false} />
-      </sprite>
       <group ref={body}>
         <mesh>
           <sphereGeometry args={[1, 96, 96]} />
@@ -288,32 +298,34 @@ function Character({ mood, dark }: { mood: Mood; dark: boolean }) {
         </mesh>
       </group>
 
-      {/* blocked: a transparent glass shield ring in front of her */}
+      {/* blocked: a clear glass shield in front of her */}
       <group ref={shield} position={[0, 0, 1.25]}>
-        <mesh userData={{ o: 0.55 }}>
-          <torusGeometry args={[1.18, 0.045, 16, 96]} />
-          <meshPhysicalMaterial color="#B9A8FF" transparent opacity={0} roughness={0.05} clearcoat={1} depthWrite={false} />
+        <mesh userData={{ o: 0.6 }}>
+          <torusGeometry args={[1.18, 0.03, 16, 96]} />
+          <meshPhysicalMaterial color={dark ? "#d8d8dc" : "#8E8E93"} transparent opacity={0} roughness={0.05} clearcoat={1} depthWrite={false} />
         </mesh>
-        <mesh userData={{ o: 0.14 }}>
+        <mesh userData={{ o: dark ? 0.06 : 0.16 }}>
           <circleGeometry args={[1.16, 64]} />
-          <meshPhysicalMaterial color="#EDE7FF" transparent opacity={0} roughness={0} depthWrite={false} />
+          <meshPhysicalMaterial color="#ffffff" transparent opacity={0} roughness={0} clearcoat={1} depthWrite={false} />
         </mesh>
       </group>
 
       {/* thinking: three tiny orbiting dots */}
       <group ref={dots}>
         {[0, 1, 2].map((i) => (
-          <mesh key={i}><sphereGeometry args={[0.07, 16, 16]} /><meshStandardMaterial color={BRAND[1]} emissive={BRAND[1]} emissiveIntensity={0.5} /></mesh>
+          <mesh key={i}><sphereGeometry args={[0.07, 16, 16]} /><meshBasicMaterial color="#8E8E93" /></mesh>
         ))}
       </group>
 
-      {/* asking: a small gradient "?" bubble */}
+      {/* asking: a small "?" in a thin circle */}
       <sprite ref={ask} position={[1.05, 1, 0.4]}>
         <spriteMaterial map={askTex} transparent depthWrite={false} />
       </sprite>
 
-      {/* signed: a short sparkle burst in the brand colours */}
-      {burst && BRAND.map((c) => <Sparkles key={c} count={14} scale={[3.4, 3.4, 2]} size={6} speed={1.2} color={c} opacity={0.95} />)}
+      {/* signed: a small check mark that draws in */}
+      <mesh ref={check} geometry={checkGeo} scale={1.6} visible={false}>
+        <meshBasicMaterial color="#1D1D1F" />
+      </mesh>
     </group>
     </>
   );
