@@ -1,10 +1,10 @@
 // All API calls go through here. With NEXT_PUBLIC_MOCK=1 they read web/public/fixtures/*.json.
-const MOCK = process.env.NEXT_PUBLIC_MOCK !== "0";
+export const MOCK = process.env.NEXT_PUBLIC_MOCK !== "0";
 const BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 const FIXTURE: Record<string, string> = {
   "GET /cases": "case", "POST /cases": "case", "POST /decide": "decision", "GET /trust": "trust",
-  "POST /intents": "intent", "GET /intents/latest": "intent", "POST /sign": "intent_signed", "POST /tamper-test": "tamper",
+  "POST /intents": "intent", "GET /intents/latest": "intent", "GET /intents": "intent", "POST /sign": "intent_signed", "POST /tamper-test": "tamper",
   "POST /pay": "payment", "POST /twin": "twin", "GET /ledger": "ledger", "POST /ledger/tamper": "ledger_tampered",
   "GET /backtest": "backtest", "GET /attack-eval": "attack_eval", "POST /outcomes": "outcome",
 };
@@ -16,6 +16,10 @@ function fixtureFor(method: string, path: string): string | undefined {
     if (m === method && (path === p || path.startsWith(p + "/") || path.endsWith(p))) return FIXTURE[k];
   }
   return undefined;
+}
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message); }
 }
 
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
@@ -33,7 +37,11 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
     headers,
     body: init.body ? JSON.stringify(init.body) : undefined,
   });
-  if (!r.ok) throw new Error(`${method} ${path} -> ${r.status}`);
+  if (!r.ok) {
+    let detail = "";
+    try { const j = await r.json(); detail = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail ?? j); } catch {}
+    throw new ApiError(r.status, `${method} ${path} -> ${r.status}${detail ? `: ${detail}` : ""}`);
+  }
   return r.json();
 }
 
