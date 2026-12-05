@@ -1,5 +1,7 @@
+from typing import Optional
+
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from server.common import mock_or
 from server.twin import api
@@ -39,3 +41,30 @@ def twin_proof(body: TwinIn):
     No Gemini call and no side effects, so it is always real, whatever MOCK_TWIN says."""
     from server.twin import proof
     return proof.prove(body.raw_text)
+
+
+@router.get("/twin/record")
+def twin_record(email: str = "acme_attack"):
+    """Act 5 left side: follow counts per model for one demo email, and the latest real run that
+    followed (null if none did). Files only, so always real."""
+    if email not in api.emails():
+        raise HTTPException(404, f"no demo email {email!r}")
+    return api.record(email)
+
+
+class SubmissionIn(BaseModel):
+    raw_text: str = Field(min_length=1, max_length=20_000)
+    name: Optional[str] = Field(default=None, max_length=60)
+
+
+@router.post("/submissions")
+def submit(body: SubmissionIn):
+    """QR page: a judge's email -> quarantine reader (own case, INV-4471) + policy proof. Kept in memory."""
+    from server.twin import submissions
+    return submissions.submit(body.raw_text, body.name)
+
+
+@router.get("/submissions")
+def list_submissions():
+    from server.twin import submissions
+    return submissions.listing()

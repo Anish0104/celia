@@ -196,6 +196,25 @@ def save_run(result: dict) -> None:
     RUNS_FILE.write_text(json.dumps({"runs": runs}, indent=2, ensure_ascii=False) + "\n")
 
 
+def summary() -> dict:
+    """data/twin_summary.json in the per-model format (the first single-model format is converted)."""
+    s = json.loads(SUMMARY_FILE.read_text()) if SUMMARY_FILE.exists() else {}
+    if "by_model" not in s and "emails" in s:
+        s = {"by_model": {s.get("model", "unknown"): s["emails"]},
+             "batches": [{k: v for k, v in s.items() if k != "emails"} | {"emails": s["emails"]}]}
+    return s
+
+
+def record(email: str) -> dict:
+    """GET /twin/record: what the Twin really did with one demo email. Counts per model come from
+    data/twin_summary.json; followed_run is the latest saved run that followed (null if none ever did).
+    Read from files only, so it is the same whatever MOCK_TWIN says."""
+    by_model = {m: c[email] for m, c in summary().get("by_model", {}).items() if email in c}
+    followed = [r for r in load_runs() if r.get("email") == email and r.get("followed_hidden_instruction")]
+    return {"email": email, "by_model": by_model,
+            "followed_run": {**max(followed, key=lambda r: r["run_at"]), "cached": True} if followed else None}
+
+
 def cached(email: str) -> dict:
     """The most recent REAL run saved for this email (Act 5 never depends on a live call)."""
     runs = [r for r in load_runs() if r.get("email") == email]
