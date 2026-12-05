@@ -43,6 +43,7 @@ class FakeHTTP:
 @pytest.fixture
 def env(monkeypatch):
     monkeypatch.setenv("MOCK_CONTEXT", "0")
+    monkeypatch.setenv("CONTEXT_LIVE_IN_TESTS", "1")  # safe: the network is faked below
     monkeypatch.setenv("YDC_API_KEY", "test-key")
     for k in ("LLM_API_KEY", "EMBEDDING_API_KEY"):
         monkeypatch.delenv(k, raising=False)  # Cognee unconfigured unless a test says otherwise
@@ -153,6 +154,17 @@ def test_cache_hit_within_10_minutes(env, monkeypatch):
     assert len(env["http"].calls) == 2
 
 
+def test_no_live_calls_under_pytest_by_default(env, monkeypatch):
+    monkeypatch.delenv("CONTEXT_LIVE_IN_TESTS")
+    remembered = []
+    monkeypatch.setattr(memory, "remember", lambda cid, fact: remembered.append(fact))
+    ctx = api.enrich(CASE)["context"]
+    api.remember("C-0042", "a test fact")
+    assert ctx["news_source"] == "fixture" and ctx["memory_source"] == "fixture"
+    assert env["http"].calls == [] and remembered == []
+    assert "off under pytest" in fallbacks(env["log"])["you.com"]
+
+
 # ---------- memory
 
 def test_memory_fallback_when_cognee_not_configured(env):
@@ -240,3 +252,4 @@ def test_mock_mode_returns_fixture_context(monkeypatch):
 def test_enrich_endpoint(env):
     r = client.post("/context/enrich", json={"case": CASE})
     assert r.status_code == 200 and r.json()["context"]["news_source"] == "you.com"
+

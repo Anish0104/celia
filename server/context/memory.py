@@ -159,7 +159,7 @@ def facts_for(invoices: list[dict], dataset_customer: str) -> list[str]:
 
 def seed_from_dataset(profiles: dict, path: Path = TRAIN_CSV, store: bool = True) -> dict:
     """Build facts for each of OUR customers from its mapped dataset customer and store them in
-    Cognee (one dataset per customer). Returns {"mapping", "facts", "stored"}."""
+    Cognee (one dataset per customer, reset first). Returns {"mapping", "facts", "stored"}."""
     groups = by_customer(load_rows(path))
     mapping, facts = {}, {}
     for cid, prof in profiles.items():
@@ -179,6 +179,10 @@ def seed_from_dataset(profiles: dict, path: Path = TRAIN_CSV, store: bool = True
         async def go():
             import cognee
             for cid, fs in facts.items():
+                try:  # reset: drop old facts (and anything a test or outcome added) for this customer
+                    await cognee.forget(dataset=dataset_name(cid))
+                except Exception:  # noqa: BLE001 - first seed: the dataset does not exist yet
+                    pass
                 await cognee.remember("\n".join(fs), dataset_name=dataset_name(cid), self_improvement=False)
 
         _run(go, timeout=600)

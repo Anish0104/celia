@@ -7,6 +7,7 @@ fixture text as You.com or Cognee.
 """
 import copy
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -25,6 +26,14 @@ def profile_for(customer: dict) -> dict:
     return profiles().get(customer.get("id"), {})
 
 
+def _offline_reason() -> str | None:
+    """Under pytest, never call You.com or Cognee for real: a test run must not spend credits or
+    write test facts into the demo's Cognee memory. Tests that fake the network opt in."""
+    if os.getenv("PYTEST_CURRENT_TEST") and os.getenv("CONTEXT_LIVE_IN_TESTS") != "1":
+        return "live sponsor calls are off under pytest (CONTEXT_LIVE_IN_TESTS=1 to allow)"
+    return None
+
+
 def _fallback(case: dict, component: str, reason: str) -> None:
     events.log_event("fallback_used", case.get("case_id"), "context",
                      {"component": component, "reason": reason, "used": "fixture"})
@@ -37,6 +46,8 @@ def _fixture_context() -> dict:
 def _news(case: dict) -> tuple[list[dict], str]:
     customer = case.get("customer") or {}
     try:
+        if reason := _offline_reason():
+            raise news.NewsUnavailable(reason)
         items, fresh, query = news.fetch(customer, profile_for(customer))
     except news.NewsUnavailable as e:
         _fallback(case, "you.com", str(e))
@@ -51,6 +62,8 @@ def _news(case: dict) -> tuple[list[dict], str]:
 
 def _memory(case: dict) -> tuple[list[str], str]:
     try:
+        if reason := _offline_reason():
+            raise memory.MemoryUnavailable(reason)
         return memory.recall((case.get("customer") or {}).get("id", "")), "cognee"
     except memory.MemoryUnavailable as e:
         _fallback(case, "cognee", str(e))
@@ -81,6 +94,8 @@ def remember(customer_id: str, fact: str) -> None:
     if mocked("context"):
         return None
     try:
+        if reason := _offline_reason():
+            raise memory.MemoryUnavailable(reason)
         memory.remember(customer_id, fact)
     except memory.MemoryUnavailable as e:
         events.log_event("fallback_used", None, "context",
@@ -89,5 +104,6 @@ def remember(customer_id: str, fact: str) -> None:
 
 
 def seed_from_dataset(path=memory.TRAIN_CSV, store: bool = True) -> dict:
-    """Build per-customer facts from data/ar_train.csv and store them in Cognee."""
+    """Build per-customer facts from data/ar_train.csv and store them in Cognee. Storing RESETS each
+    customer's Cognee dataset first, so re-running gives exactly the dataset facts."""
     return memory.seed_from_dataset(profiles(), Path(path), store=store)
