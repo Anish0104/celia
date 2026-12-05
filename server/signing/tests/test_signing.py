@@ -7,6 +7,8 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
+webauthn = pytest.importorskip("webauthn")  # pip install -r requirements.txt
+
 from server.main import app
 from server.signing import api
 from server.signing.tests.softpasskey import ORIGIN, RP_ID, SoftPasskey
@@ -200,7 +202,7 @@ def test_register_verify_stores_and_persists(logged, monkeypatch):
     class V:
         credential_id, credential_public_key, sign_count = b"\x01\x02", b"\x03", 0
     seen = {}
-    monkeypatch.setattr(api, "verify_registration_response", lambda **kw: seen.update(kw) or V)
+    monkeypatch.setattr(webauthn, "verify_registration_response", lambda **kw: seen.update(kw) or V)
     client.post("/passkeys/register/options", json={"user": "judge-1"})
     r = client.post("/passkeys/register/verify", json={"user": "judge-1", "credential": {"id": "AQI"}}).json()
     assert r == {"ok": True, "credential_id": "AQI"}
