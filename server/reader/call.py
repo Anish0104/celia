@@ -33,6 +33,7 @@ from shared.config import mocked
 from server.reader import flags as F
 from server.reader import records
 from server.reader.call_models import CheckForm, Reconciliation, VoiceTurnForm
+from server.reader import archil as _archil
 from server.reader.extract import _live_blocked
 from server.reader.util import append_jsonl, fallback, log, now_iso, read_jsonl
 
@@ -210,6 +211,7 @@ def _sentences(text: str) -> list[str]:
 # ---------- per-call store (memory + data/reader_calls.jsonl)
 
 _calls: dict[str, dict] = {}
+last_sandbox: dict = {}  # where the latest model call ran, for the ledger event
 _calls_lock = threading.Lock()
 
 
@@ -354,6 +356,18 @@ def _run_model(model: str, kind: str, payload: dict, timeout: float = 45.0) -> d
     blocked = _live_blocked()
     if blocked:
         raise RuntimeError(blocked)
+    if kind == "voice" and _archil.configured() and os.getenv("READER_VOICE_SANDBOX", "subprocess") == "archil":
+        # opt-in (READER_VOICE_SANDBOX=archil): same Archil microVM as the email reader. Off by default
+        # because a live call needs a fast answer and Gemini from Archil was measured at 4-12 s, with
+        # occasional 40 s timeouts. A check image is too large for one Archil command, so scans stay local.
+        try:
+            raw, info = _archil.extract(VOICE_PROMPT.replace("{text}", payload["text"]), VOICE_SCHEMA, [model])
+            last_sandbox.update({"name": "archil", "egress_restricted": info["egress_restricted"]})
+            return raw
+        except Exception as e:  # noqa: BLE001 - fall through to the locked subprocess, same model
+            last_sandbox.update({"name": "locked_subprocess", "archil_error": f"{type(e).__name__}: {str(e)[:160]}"})
+    else:
+        last_sandbox.update({"name": "locked_subprocess"})
     env = {"GEMINI_API_KEY": os.environ["GEMINI_API_KEY"], "PATH": "/usr/bin:/bin",
            "PYTHONPATH": str(ROOT), "PYTHONNOUSERSITE": "1"}
     proc = subprocess.run([sys.executable, "-I", "-c",
@@ -590,6 +604,7 @@ def voice_turn(call_id: str, text: str, invoice_id: str | None = None, speaker: 
         raise CallReject(422, {"error": "missing_call_id"})
     invoice_id = invoice_id or _call(call_id)["invoice_id"]
     case_id = _case_id(invoice_id)
+    last_sandbox.clear()
     if mocked("voice"):
         form = _scripted(text) or rules_voice(text, invoice_id, call_id, model="mock-rules")
     else:
@@ -607,7 +622,7 @@ def voice_turn(call_id: str, text: str, invoice_id: str | None = None, speaker: 
                 form = _finish_voice({**form, "flags": ["instruction_to_agent", *form["flags"]]})
     _store(call_id, "turn", invoice_id, form)
     log("voice_turn_read", case_id, ACTOR, {"call_id": call_id, "invoice_id": invoice_id, "speaker": speaker,
-                                            "form": form})
+                                            "form": form, "sandbox": dict(last_sandbox) or None})
     return form
 
 
