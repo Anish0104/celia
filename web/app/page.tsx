@@ -52,14 +52,14 @@ function Page() {
   );
 }
 
-/** Celia's hero size: about 420px on desktop (min(42vw, 460px), kept inside the first screen), 260px on phones. */
+/** Celia's hero size: min(30vh, 300px) on desktop, 180px on phones, so "Meet Celia." and the first
+ *  line of the statement sit above the fold (1440x900, 1280x720). The rings scale with her. */
 function useHeroSize() {
-  const [px, setPx] = useState(420);
+  const [px, setPx] = useState(270);
   useEffect(() => {
     const on = () => {
       const w = window.innerWidth, h = window.innerHeight;
-      // capped by height too, so the rings and "Meet Celia." still fit on the first screen
-      setPx(w <= 768 ? 260 : Math.round(Math.max(260, Math.min(w * 0.42, 460, h * 0.42))));
+      setPx(w <= 768 ? 180 : Math.round(Math.min(h * 0.3, 300)));
     };
     on();
     window.addEventListener("resize", on);
@@ -78,7 +78,7 @@ function Intro() {
   useSay("intro", say);
   return (
     <section id="intro" className="hero">
-      <div className="hero-celia" style={{ width: size, height: size, margin: `${Math.round(size * 0.3)}px 0 ${Math.round(size * 0.36)}px` }}>
+      <div className="hero-celia" style={{ width: size, height: size, margin: `${Math.round(size * 0.33)}px 0 ${Math.round(size * 0.36)}px` }}>
         <TrustRings tier={d.trust?.tier} size={size} />
         <Celia mood={say.mood} tier={d.trust?.tier} size={size} />
       </div>

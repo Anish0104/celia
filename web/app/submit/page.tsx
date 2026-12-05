@@ -1,6 +1,7 @@
 "use client";
 import { useState, type CSSProperties } from "react";
 import { api, MOCK } from "@/lib/api";
+import { celiaCue } from "@/lib/celia";
 import { useTrustTier } from "@/lib/useTrustTier";
 import Celia, { type Mood } from "../_components/Celia";
 import { Bracket, Framed, Status } from "../_story/ui";
@@ -55,7 +56,7 @@ export default function Submit() {
         </div>
         <div className="stack">
           <input placeholder="Your name (optional)" aria-label="Your name (optional)" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} style={field} />
-          <textarea value={text} onChange={(e) => { setText(e.target.value); setPick(null); }} rows={9} maxLength={20000}
+          <textarea value={text} onChange={(e) => { setText(e.target.value); setPick(null); watchTyping(e.currentTarget); }} rows={9} maxLength={20000}
             aria-label="Your email" placeholder="Hi team, about INV-4471…" style={field} />
           <button className="primary" onClick={send} disabled={busy || !text.trim()}>{busy ? "Reading…" : "Send"}</button>
         </div>
@@ -77,6 +78,18 @@ export default function Submit() {
 }
 
 const field: CSSProperties = { width: "100%", fontSize: 17 };
+
+/** Celia watches the text box while you type: she looks at about where the caret is. */
+function watchTyping(el: HTMLTextAreaElement) {
+  const r = el.getBoundingClientRect();
+  const before = el.value.slice(0, el.selectionStart ?? el.value.length);
+  const line = before.split("\n");
+  const col = line[line.length - 1].length;
+  const lineH = parseFloat(getComputedStyle(el).lineHeight) || 26;
+  const x = r.left + 14 + Math.min(r.width - 28, (col % 42) * 9);
+  const y = Math.min(r.bottom - 12, r.top + 12 + (line.length - 1) * lineH - el.scrollTop);
+  celiaCue({ kind: "look", x, y, ms: 1500 });
+}
 
 // Starting points a visitor can edit before sending. They only fill the text box.
 const EXAMPLES = [

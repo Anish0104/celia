@@ -264,10 +264,16 @@ input[type=range] { padding: 0; background: none; border: 0; accent-color: var(-
 
 /* ---------- Celia 2D fallback motion (off under reduced motion via the rule above) */
 .c2d-live .c2d-body { animation: c2d-breathe 3.6s ease-in-out infinite; transform-origin: 120px 200px; }
-.c2d-live .c2d-eyes { animation: c2d-blink 4.8s infinite; transform-box: fill-box; transform-origin: center; }
+.c2d-eyes { transform-box: fill-box; transform-origin: center; } /* blinks (every 3-6 s at random) are set from script */
+.c2d-fx { transform-box: fill-box; transform-origin: 50% 100%; }   /* reactions: Web Animations on this group */
 .c2d-live .c2d-orbit { animation: c2d-spin 2.4s linear infinite; transform-origin: 120px 130px; }
 .c2d-live .c2d-check { stroke-dasharray: 40; animation: c2d-draw .6s ease-out both; }
+.c2d-live .c2d-pulse { animation: c2d-pulse 2.6s ease-in-out infinite; }
+.c2d-live .c2d-z { animation: c2d-z 2.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.c2d-live .c2d-shield { animation: c2d-in .4s ease-out .5s both; transform-box: fill-box; transform-origin: center; } /* the shield comes after the head shake */
 @keyframes c2d-breathe { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4px) scale(1.03); } }
-@keyframes c2d-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 @keyframes c2d-spin { to { transform: rotate(360deg); } }
 @keyframes c2d-draw { from { stroke-dashoffset: 40; } to { stroke-dashoffset: 0; } }
+@keyframes c2d-pulse { 0%,100% { opacity: .36; } 50% { opacity: .64; } }
+@keyframes c2d-z { 0% { transform: translate(0, 0) scale(.8); opacity: 0; } 40% { opacity: .8; } 100% { transform: translate(8px, -26px) scale(1.25); opacity: 0; } }
+@keyframes c2d-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
