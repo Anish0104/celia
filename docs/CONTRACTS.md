@@ -72,7 +72,7 @@ These shapes are agreed at the 11:00 kickoff and locked by 11:45. They live in c
 {"allowed": false, "violations": [{"rule": "max_discount", "message": "Discount 25% > 10% limit"}]}
 ```
 
-Rules (v1): `max_discount` ≤ 10% · `no_collections_loyal` (no collections if `years_as_customer` ≥ 5) · `max_plan_months` ≤ 6 · `payee_on_file` (money only to the account on file) · `refund_needs_signature` · `amount_le_invoice`.
+Rules (v1): `max_discount` ≤ 10% · `no_collections_loyal` (no collections if `years_as_customer` ≥ 5) · `max_plan_months` ≤ 6 · `payee_on_file` (money only to the account on file: `account_on_file`, the case's `account_on_file`, or the account the payee registry verified; a routing number alone is not a destination) · `payee_verified` (an idea that names an account is checked with `POST /payees/check`: `mismatch` → "Doesn't match the verified account on file", `cooling_off` → "New account, in 72-hour cooling-off"; if the registry can't be reached, `payee_on_file` still guards) · `refund_needs_signature` · `amount_le_invoice`.
 
 Optional `"needs_signature": true` is set for `refund_or_credit` ideas; the decision engine must then set `needs_human = true` even under the trust limit.
 
@@ -186,7 +186,7 @@ Types: `case_read`, `flag_raised`, `decision_made`, `policy_checked`, `human_ask
 | `POST /call/scan` | ANISH | multipart image + `call_id` | `{"check":CheckForm,"reconciliation":Reconciliation}` from `/reader/scan` then `/reader/reconcile` | none |
 | `POST /call/tool/{name}` | ANISH | `{"call_id","args"}` | `{"tool","refused","result"}`; unknown tool 404, ended call 409 | none |
 | `POST /call/end` | ANISH | `{"call_id"}` | call state; logs `call_ended` | none |
-| `GET /call/latest` | ANISH | none | the newest call's state (same shape as `GET /call/{call_id}`), 404 if none. The dashboard mirrors it | none |
+| `GET /call/latest` | ANISH | none | the newest call's state (same shape as `GET /call/{call_id}`), 204 (empty body) if there are no calls yet. The dashboard mirrors it | none |
 | `GET /call/{call_id}` | ANISH | none | call state: `{"call_id","invoice_id","customer_id","started_at","ended_at","verified","transcript":[{"speaker","text","at"}],"flags":[{"kind","source","detail","at"}],"claims","scans","reconciliation","promise":Promise\|null,"payee_checks":[{"account_last4","match","status","mocked","at"}],"intent","escalation","tool_calls"}` | none |
 
 CORS: allow the frontend origin (Vercel URL) and `http://localhost:3000`.
@@ -261,7 +261,7 @@ A Gemini Live voice session in the browser (`gemini-4-live`, v1beta). The browse
 | `verify_caller` | `invoice_id` | `{"verified"}` (+ `context_update` on success). True only for INV-4471; spoken forms like "INV 4471" or "4471" count |
 | `get_decision` | none | `{"available","decision_id","winner_id","label","terms","explanation","key_question"}` (latest decision for C-0042) |
 | `get_reconciliation` | none | `{"outstanding_cents","evidenced_paid_cents","mismatches"}` from `/reader/reconcile` |
-| `check_payee` | `account_number`, optional `routing` | `{"match","status"}` (`verified` \| `mismatch`). Changes nothing; only the last 4 digits are stored or logged |
+| `check_payee` | `account_number`, optional `routing` | `{"match","status"}` (`verified` \| `mismatch` \| `cooling_off` \| `unknown_customer`, or `unavailable` if the registry can't be reached). Changes nothing; only the last 4 digits are stored or logged |
 | `record_promise` | `amount_cents`, `due_date` | Promise. **Needs a verified caller** |
 | `propose_plan` | `terms` | `{"intent_id","status":"pending","terms","total_cents"}`. The terms must equal the `get_decision` winner's terms exactly; the intent is made by the signing module and still needs the owner's Face ID. **Needs a verified caller** |
 | `escalate` | `reason` | `{"approval_id","status":"pending"}`. The owner approval holds the reconcile mismatches, flags and a transcript excerpt |
@@ -271,10 +271,12 @@ There is no tool that moves money, changes bank details or writes off debt. The 
 **Promise**
 
 ```json
-{"amount_cents": 1600000, "due_date": "2026-12-15", "p_keep": 0.38, "source": "Weibull model on payment history"}
+{"amount_cents": 1600000, "due_date": "2026-12-15", "p_keep": 0.056, "on_time_rate": 0.76,
+ "label": "model estimate (IBM sample data)",
+ "source": "Weibull survival model on payment history (IBM's public sample AR dataset)"}
 ```
 
-`p_keep` comes from Navneet's `p_pay_by` (`MOCK_PROMISE` fixture: 0.38 for $16,000 by 2026-12-15, null with `source` "no estimate for these terms" otherwise). `check_payee` uses Navneet's `POST /payees/check` (`MOCK_PAYEES` fixture: anything but Acme's account on file is `{"match":false,"status":"mismatch"}`). If the real function is missing, the fixture is used and `fallback_used` is logged.
+`p_keep` (rounded to 3 places) and `on_time_rate` (2 places) come from Navneet's `decision.api.p_pay_by` (Weibull model fitted on IBM's public sample AR data; no fixture). If `p_pay_by` is missing, fails or has no estimate, `p_keep` and `on_time_rate` are null, `label` is "no estimate", `source` is "no estimate for these terms", and `fallback_used` is logged. `check_payee` uses Navneet's real `POST /payees/check` (`ledger.payee_check`; no payee fixture). If the registry can't be reached (ledger mocked, or MongoDB / `PAYEE_MASTER_KEY` missing), it fails closed: `{"match":false,"status":"unavailable"}`, a `payee_mismatch` flag, and `fallback_used`.
 
 **CallEvent** (ledger events from the call; all on `case_4471`, `payload.call_id` set)
 
@@ -286,7 +288,7 @@ There is no tool that moves money, changes bank details or writes off debt. The 
 | `claim_heard` | reader | one VoiceTurnForm claim |
 | `flag_raised` | reader | `kind, source` (`voice` \| `reconcile` \| `payee_check`), `detail` |
 | `check_scanned` | celia | `amount_cents, date, flags` (the reader also logs its own `check_scanned`, `voice_turn_read`, `reconciled`) |
-| `promise` | celia | Promise + `mocked` |
+| `promise` | celia | Promise |
 | `payee_check` | celia | `account_last4, match, status, mocked` |
 | `plan_proposed` / `plan_refused` | celia | `intent_id, idea_id, hash` / `terms, why` |
 | `tool_refused` | celia | `tool, why` |

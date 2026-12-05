@@ -48,7 +48,19 @@ def violation(result, rule="payee_verified"):
 
 def test_verified_account_passes():
     idea, case = refund_to(ACME["account_number"], ACME["routing"], on_file=ACME["account_number"])
-    assert violation(api.check(idea, case)) is None
+    r = api.check(idea, case)
+    assert violation(r) is None and violation(r, "payee_on_file") is None and r["allowed"] is True
+
+
+def test_verified_account_passes_payee_on_file_even_if_the_case_does_not_name_it():
+    r = api.check(*refund_to("0001-2345-6789", ACME["routing"]))  # the registry verifies it
+    assert r["allowed"] is True and r["violations"] == []
+
+
+def test_routing_alone_is_not_a_destination():
+    plan = copy.deepcopy(fixtures.load("decision")["ideas"][0])
+    plan["terms"].update(payee="account_on_file", routing="110000000")
+    assert api.check(plan, CASE) == {"allowed": True, "violations": []}
 
 
 def test_account_without_routing_is_not_verified():
@@ -96,6 +108,11 @@ def test_registry_unreachable_leaves_payee_on_file_in_charge(monkeypatch):
     monkeypatch.setenv("MOCK_LEDGER", "1")
     r = api.check(*refund_to("99-0412"))
     assert violation(r) is None and violation(r, "payee_on_file") is not None and r["allowed"] is False
+    # without the registry, even Acme's real account is only allowed when our records name it
+    r = api.check(*refund_to(ACME["account_number"], ACME["routing"]))
+    assert violation(r, "payee_on_file") is not None
+    r = api.check(*refund_to(ACME["account_number"], ACME["routing"], on_file=ACME["account_number"]))
+    assert r["allowed"] is True
 
 
 def test_only_last4_reaches_the_ledger():

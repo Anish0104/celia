@@ -385,29 +385,30 @@ def t_check_payee(c: dict, args: dict) -> dict:
     return {**result, "note": "Nothing was changed. Bank details can't be changed on a call."}
 
 
-# MOCK_PROMISE fixture: P(keep) for the demo promise, from Navneet's p_pay_by on Acme's history.
-PROMISE_FIXTURE = {(1600000, "2026-12-15"): 0.38}
-PROMISE_SOURCE = "Weibull model on payment history"
+PROMISE_LABEL = "model estimate (IBM sample data)"
+PROMISE_SOURCE = "Weibull survival model on payment history (IBM's public sample AR dataset)"
 
 
-def _p_keep(amount_cents: int, due_date: str) -> tuple[float | None, str, bool]:
-    """-> (p_keep, source, mocked). Navneet's decision.api.p_pay_by when it exists (it returns a dict
-    with "p"; a bare number is accepted too); otherwise the MOCK_PROMISE fixture, with fallback_used."""
-    if not mocked("promise"):
-        fn = getattr(decision_api, "p_pay_by", None)
-        if fn is None:
-            _log("fallback_used", ACTOR, {"module": "promise", "why": "p_pay_by not available"})
-        else:
-            try:
-                r = fn(CUSTOMER_ID, amount_cents, due_date)
-                p = r.get("p") if isinstance(r, dict) else r
-                if p is not None:
-                    return round(float(p), 4), PROMISE_SOURCE, False
-                _log("fallback_used", ACTOR, {"module": "promise", "why": "p_pay_by returned no estimate"})
-            except Exception as e:  # noqa: BLE001 - model file missing etc.: keep the call going
-                _log("fallback_used", ACTOR, {"module": "promise", "why": f"p_pay_by failed: {type(e).__name__}"})
-    p = PROMISE_FIXTURE.get((amount_cents, due_date))
-    return p, (PROMISE_SOURCE if p is not None else "no estimate for these terms"), True
+def _p_keep(amount_cents: int, due_date: str) -> dict:
+    """Navneet's decision.api.p_pay_by for this promise -> {p_keep, on_time_rate, label, source}.
+    No fixture: if p_pay_by is missing or fails, p_keep is null and fallback_used is logged."""
+    none = {"p_keep": None, "on_time_rate": None, "label": "no estimate", "source": "no estimate for these terms"}
+    fn = getattr(decision_api, "p_pay_by", None)
+    if fn is None:
+        _log("fallback_used", ACTOR, {"module": "promise", "why": "p_pay_by not available"})
+        return none
+    try:
+        r = fn(CUSTOMER_ID, amount_cents, due_date)
+    except Exception as e:  # noqa: BLE001 - model file missing etc.: keep the call going
+        _log("fallback_used", ACTOR, {"module": "promise", "why": f"p_pay_by failed: {type(e).__name__}"})
+        return none
+    r = r if isinstance(r, dict) else {"p": r}
+    if r.get("p") is None:
+        _log("fallback_used", ACTOR, {"module": "promise", "why": "p_pay_by returned no estimate"})
+        return none
+    rate = r.get("on_time_rate")
+    return {"p_keep": round(float(r["p"]), 3), "on_time_rate": None if rate is None else round(float(rate), 2),
+            "label": PROMISE_LABEL, "source": PROMISE_SOURCE}
 
 
 def t_record_promise(c: dict, args: dict) -> dict:
@@ -419,9 +420,8 @@ def t_record_promise(c: dict, args: dict) -> dict:
             return {"error": "due_date is in the past"}
     except ValueError:
         return {"error": "due_date must be YYYY-MM-DD"}
-    p, source, is_mock = _p_keep(amount, due)
-    c["promise"] = {"amount_cents": amount, "due_date": due, "p_keep": p, "source": source}
-    _log("promise", ACTOR, {"call_id": c["call_id"], **c["promise"], "mocked": is_mock})
+    c["promise"] = {"amount_cents": amount, "due_date": due, **_p_keep(amount, due)}
+    _log("promise", ACTOR, {"call_id": c["call_id"], **c["promise"]})
     return c["promise"]
 
 

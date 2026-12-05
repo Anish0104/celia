@@ -78,15 +78,29 @@ def _payee_values(obj, path=""):
             yield p, v
 
 
+def _is_routing(path: str) -> bool:
+    return "routing" in path.rsplit(".", 1)[-1].lower()
+
+
 def payee_on_file(idea: dict, case: dict) -> dict | None:
+    """Money may only go to the account on file: "account_on_file", the case's account_on_file, or the
+    account the payee registry verified for this customer. A routing number alone is not a destination."""
     allowed = {ON_FILE}
     on_file = (case.get("customer") or {}).get("account_on_file")
     if on_file:
         allowed.add(str(on_file))
+    dest = _destination(idea)
+    customer_id = (case.get("customer") or {}).get("id")
+    verified = None  # looked up once, only if needed
     for path, value in _payee_values(idea):
-        if str(value) not in allowed:
-            return {"rule": "payee_on_file",
-                    "message": f"Money may only go to the account on file ({path} = {value})"}
+        if _is_routing(path) or str(value) in allowed:
+            continue
+        if verified is None:
+            verified = bool(dest and customer_id and payee_status(customer_id, *dest) == "verified")
+        if verified and _bank_id(value) == dest[0]:
+            continue
+        return {"rule": "payee_on_file",
+                "message": f"Money may only go to the account on file ({path} = {value})"}
     return None
 
 
