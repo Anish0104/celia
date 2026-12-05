@@ -18,7 +18,8 @@ os.environ["MV_STATE_DIR"] = tempfile.mkdtemp(prefix="ledger_check_")  # keep sc
 
 
 def main() -> int:
-    uri = os.getenv("MONGODB_URI", "").strip()
+    # the scratch database needs a user that may create and drop it: the admin user when there is one
+    uri = (os.getenv("MONGODB_ADMIN_URI") or os.getenv("MONGODB_URI") or "").strip()
     if not uri:
         print("FAIL  MONGODB_URI is empty in .env")
         return 1
