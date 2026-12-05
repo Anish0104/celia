@@ -37,7 +37,7 @@ def query_for(customer: dict, profile: dict, today: date | None = None) -> tuple
     industry = profile.get("industry") or customer.get("industry")
     if not industry:
         raise NewsUnavailable(f"no news_query or industry for customer {customer.get('id')}")
-    return f"{industry} industry demand {today.strftime('%B %Y')}", "industry"
+    return f'"{industry}" industry demand {today.strftime("%B %Y")}', "industry"
 
 
 def _published(page_age) -> str:

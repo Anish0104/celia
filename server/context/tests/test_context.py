@@ -90,7 +90,7 @@ def test_get_endpoint_used_when_post_fails(env, monkeypatch):
     assert ctx["news_source"] == "you.com" and len(ctx["news"]) == 3
     assert get.calls[0]["url"] == "https://api.you.com/v1/search"
     assert get.calls[0]["headers"] == {"X-API-Key": "test-key"}
-    assert get.calls[0]["params"]["query"].startswith("office supplies industry demand ")
+    assert get.calls[0]["params"]["query"].startswith('"office supplies" industry demand ')
     assert news.last_endpoint["used"] == "GET api.you.com/v1/search"
 
 
@@ -108,7 +108,7 @@ def test_industry_query_for_customer_without_news_query(env):
     out = api.enrich(CASE)
     call = env["http"].calls[0]
     assert call["url"] == "https://ydc-index.io/v1/search" and call["headers"]["X-API-Key"] == "test-key"
-    assert call["json"]["query"].startswith("office supplies industry demand ")
+    assert call["json"]["query"].startswith('"office supplies" industry demand ')
     assert "to" in call["json"]["freshness"]  # last-14-days window
     ctx = out["context"]
     assert ctx["news_source"] == "you.com" and len(ctx["news"]) == 3
