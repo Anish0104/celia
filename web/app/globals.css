@@ -216,8 +216,8 @@ h1, h2, h3 { margin: 0; font-weight: 400; color: var(--ink); letter-spacing: -0.
 .story-aside .who { position: relative; display: grid; place-items: center; margin-bottom: 72px; }
 .section { padding: 80px 0; scroll-margin-top: var(--nav-h); position: relative; }
 .section:nth-of-type(even)::before {
-  content: ""; position: absolute; inset: 0 -100vw; background: var(--bg-band); z-index: -1; pointer-events: none;
-  border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair);
+  content: ""; position: absolute; inset: 0 -100vw; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, transparent 0, var(--bg-band) 120px, var(--bg-band) calc(100% - 120px), transparent 100%);
 }
 .act { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: start; }
 .act-text .statement { font-size: var(--statement); }
