@@ -1,0 +1,48 @@
+{
+  "model_version": "surv-weibull-v1",
+  "label": "Weibull AFT fitted on ar_train.csv (IBM's public sample AR dataset, simulated sample data)",
+  "lambda_intercept": 3.4900065248196697,
+  "lambda_coef": {
+    "log_amount": 0.0009892801874365506,
+    "disputed": 0.33901928654710317,
+    "electronic": -0.1345283997764073,
+    "prior_avg_days_late": 0.04223042954012548,
+    "has_prior": -0.33176912581912216
+  },
+  "rho_intercept": 1.168335047124116,
+  "ranges": {
+    "log_amount": [
+      1.8341801851120072,
+      4.861980594772786,
+      4.031294358255904
+    ],
+    "disputed": [
+      0.0,
+      1.0,
+      0.22608695652173913
+    ],
+    "electronic": [
+      0.0,
+      1.0,
+      0.3333333333333333
+    ],
+    "prior_avg_days_late": [
+      0.0,
+      31.0,
+      3.425029046895753
+    ],
+    "has_prior": [
+      0.0,
+      1.0,
+      0.887536231884058
+    ]
+  },
+  "n_fit": 1380,
+  "n_cal": 345,
+  "conformal": {
+    "target": 0.8,
+    "q_log": 0.48830839699360906,
+    "n_cal": 345,
+    "method": "split conformal on |log residual| of median"
+  }
+}
