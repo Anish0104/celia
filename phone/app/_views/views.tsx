@@ -249,8 +249,9 @@ export function SignResultView({ result, intentId, onTamper, receipt }: { result
 
 // ---------- register
 
-export function RegisterView({ credential, busy, err, warn, device, https, secure, onCreate }: {
+export function RegisterView({ credential, busy, err, warn, device, https, secure, onCreate, onRedo }: {
   credential: string | null; busy?: boolean; err?: string; warn?: string | null; device: string; https: boolean; secure?: boolean; onCreate: () => void;
+  onRedo?: () => void;
 }) {
   return (
     <div className="full">
@@ -270,6 +271,7 @@ export function RegisterView({ credential, busy, err, warn, device, https, secur
             <div className="okbox"><b>You&apos;re the CFO.</b>
               <p className="fine mt8">Credential ****{credential.replace(/[^A-Za-z0-9]/g, "").slice(-4).toUpperCase()} · stored on this device</p></div>
             <LinkButton variant="lime" href="/">Open inbox</LinkButton>
+            {onRedo && <button type="button" className="btn text" onClick={onRedo}>Set up Face ID again</button>}
           </div>
         ) : <>
           <Button faceId onClick={onCreate} disabled={busy || !!warn}>{busy ? "Waiting for your Face ID…" : "Create passkey with Face ID"}</Button>

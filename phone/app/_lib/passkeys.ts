@@ -11,7 +11,8 @@ import { ApiError, getIntent, http, isMock, markStatus, store } from "./client";
 import type { Intent } from "./types";
 
 export const CFO_USER = "cfo";
-const CRED = "celia_cfo_credential";
+const CRED = "celia_cfo_credential";            // a real passkey, registered with the backend
+const DEMO_CRED = "celia_cfo_credential_demo";  // demo mode's pretend one: must never hide the real setup
 
 export function passkeySupport(): string | null {
   if (typeof window === "undefined") return null;
@@ -20,13 +21,19 @@ export function passkeySupport(): string | null {
   return null;
 }
 
-export const cfoCredential = () => store.get(CRED);
-export const clearCfo = () => store.set(CRED, null);
+/** The CFO passkey on this device for the given mode. Older builds kept demo ids (24 hex characters) in the
+ *  real slot, which made live mode skip the Face ID setup: those move to the demo slot. */
+export function cfoCredential(demo = false): string | null {
+  const real = store.get(CRED);
+  if (real && /^[0-9a-f]{24}$/.test(real)) { store.set(DEMO_CRED, real); store.set(CRED, null); }
+  return store.get(demo ? DEMO_CRED : CRED);
+}
+export const clearCfo = () => { store.set(CRED, null); store.set(DEMO_CRED, null); };
 
 export async function becomeCfo(): Promise<string> {
   if (await isMock()) {   // simulated: a random id shaped like a real credential id
     const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
-    store.set(CRED, id); return id;
+    store.set(DEMO_CRED, id); return id;
   }
   const unsupported = passkeySupport();
   if (unsupported) throw new Error(unsupported);
