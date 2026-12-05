@@ -95,7 +95,9 @@ export function useNarrow(query = "(max-width: 960px)") {
   return narrow;
 }
 
-/** The sticky Celia and her speech bubble. On narrow screens she floats small in the corner. */
+const STAGE_PX = 240;
+
+/** The sticky Celia and her line. On narrow screens she floats small (72px) in the corner. */
 export function StageCelia({ fallbackTier }: { fallbackTier?: number | null }) {
   const { active } = useStage();
   const says = useContext(StageSays);
@@ -106,9 +108,8 @@ export function StageCelia({ fallbackTier }: { fallbackTier?: number | null }) {
     <aside className={`story-aside ${active === "intro" ? "away" : ""}`} aria-live="polite">
       <div className="sticky">
         <div className="who">
-          <span className="celia-glow sm" aria-hidden />
-          <TrustRings tier={tier} small />
-          <Celia mood={say.mood} tier={tier} size={narrow ? "small" : 180} />
+          {!narrow && <TrustRings tier={tier} size={STAGE_PX} />}
+          <Celia mood={say.mood} tier={tier} size={narrow ? 72 : STAGE_PX} />
         </div>
         <AnimatePresence mode="wait">
           {say.line && (
