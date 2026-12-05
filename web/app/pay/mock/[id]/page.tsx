@@ -1,6 +1,7 @@
 "use client";
 import { use, useEffect, useState } from "react";
 import { api, usd } from "@/lib/api";
+import { Bracket, Framed, Status } from "../../../_story/ui";
 
 // Mock payment page (Anish). Swipelux is not confirmed, so the payment link points here.
 // Nothing real moves: "Simulate payment received" calls the demo settle helper, which logs
@@ -32,23 +33,29 @@ export default function MockPay({ params }: { params: Promise<{ id: string }> })
   const paid = outcome || intent.status === "paid";
 
   return (
-    <div className="phone"><div className="card" style={{ textAlign: "center" }}>
-      <p><span className="pill amber">sandbox · no real money</span></p>
-      <h2>Installment 1 of {t.installments}: {usd(t.amount_each_cents)}</h2>
-      <p className="muted">{intent.customer_id} · to the account on file</p>
+    <div className="phone">
+      <Bracket>Payment</Bracket>
+      <Framed>
+        <div style={{ textAlign: "center" }}>
+          <p style={{ marginTop: 0 }}><span className="pill">sandbox · no real money</span></p>
+          <div className="label">Installment 1 of {t.installments}</div>
+          <div className="terms" style={{ margin: "10px 0 8px" }}>{usd(t.amount_each_cents)}</div>
+          <p className="muted" style={{ marginTop: 0 }}>{intent.customer_id} · to the account on file</p>
+        </div>
 
-      {!paid && <div className="stack"><button onClick={settle} disabled={busy}>{busy ? "Settling…" : "Simulate payment received"}</button></div>}
-      {paid && <div className="status ok">Payment received ✓</div>}
-      {outcome && (
-        <p className="muted">
-          Recovered {usd(outcome.actual.recovered_cents)} on {outcome.actual.settled_date} · forecast p(on time){" "}
-          {outcome.forecast.p_on_time}
-          {typeof outcome.brier === "number" && <> · Brier {outcome.brier.toFixed(4)}</>}
-          {outcome.trust?.limit_cents != null && <> · trust limit now {usd(outcome.trust.limit_cents)}</>}
-          {" "}<span className="pill">demo</span>
-        </p>
-      )}
-      {error && <p className="red">{error}</p>}
-    </div></div>
+        {!paid && <div className="stack"><button className="primary" onClick={settle} disabled={busy}>{busy ? "Settling…" : "Simulate payment received"}</button></div>}
+        {paid && <Status tone="ok">Payment received</Status>}
+        {outcome && (
+          <p className="muted">
+            Recovered {usd(outcome.actual.recovered_cents)} on {outcome.actual.settled_date} · forecast p(on time){" "}
+            {outcome.forecast.p_on_time}
+            {typeof outcome.brier === "number" && <> · Brier {outcome.brier.toFixed(4)}</>}
+            {outcome.trust?.limit_cents != null && <> · trust limit now {usd(outcome.trust.limit_cents)}</>}
+            {" "}<span className="pill">demo</span>
+          </p>
+        )}
+        {error && <p className="red">{error}</p>}
+      </Framed>
+    </div>
   );
 }
