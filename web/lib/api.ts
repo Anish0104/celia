@@ -26,9 +26,11 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
     const r = await fetch(`/fixtures/${name}.json`);
     return r.json();
   }
+  const headers: Record<string, string> = { "ngrok-skip-browser-warning": "true" }; // skip ngrok's HTML interstitial
+  if (init.body) headers["Content-Type"] = "application/json";
   const r = await fetch(`${BASE}${path}`, {
     method,
-    headers: init.body ? { "Content-Type": "application/json" } : undefined,
+    headers,
     body: init.body ? JSON.stringify(init.body) : undefined,
   });
   if (!r.ok) throw new Error(`${method} ${path} -> ${r.status}`);
