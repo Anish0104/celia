@@ -297,7 +297,89 @@ def demo_reset(clear: tuple[str, ...] = ()) -> dict:
     out = {"ok": True, "illustrative_news_removed": s.delete_news("illustrative"),
            "cleared": {c: s.clear_docs(c) for c in clear}}
     out["ledger_restored"] = repair()["restored"] if _tamper_backup else []
+    try:
+        out["payees_reseeded"] = payees_reseed()
+    except Exception as e:  # noqa: BLE001 - registry not set up yet
+        out["payees_reseeded"] = f"skipped: {type(e).__name__}"
     return out
+
+
+# ---------- encrypted payee registry (payees.py)
+
+_payee_regs: dict = {}
+
+
+def payee_registry(admin: bool = False):
+    """App registry (reads) or admin registry (seed / register). Encrypted on MongoDB, keyed hashes
+    locally. None when there is no PAYEE_MASTER_KEY on MongoDB (run setup_payees)."""
+    from server.ledger import payees as P
+    s = store()
+    if s.name == "mongodb":
+        key = P.master_key()
+        if key is None:
+            return None
+        uri = (os.getenv("MONGODB_ADMIN_URI") if admin else None) or os.getenv("MONGODB_URI", "")
+        k = ("admin" if admin else "app", uri)
+        if k not in _payee_regs:
+            _payee_regs[k] = P.MongoRegistry(uri.strip(), key)
+        return _payee_regs[k]
+    from server.ledger.store import state_dir
+    kf = state_dir() / "payee_dev_key"
+    if not kf.exists():
+        kf.write_bytes(os.urandom(96))
+    key = P.master_key() or kf.read_bytes()
+    reg = P.LocalRegistry(key, state_dir() / "payees.json")
+    if reg.record(P.SEED[0]["customer_id"]) is None:
+        P.seed(reg)
+    return reg
+
+
+def payee_check(customer_id: str, account_number: str, routing: str, payee_name: Optional[str] = None) -> dict:
+    """Is this the bank account we verified for this customer? Logs payee_check (last 4 digits only)."""
+    from server.ledger import payees as P
+    reg = payee_registry()
+    if reg is None:
+        raise RuntimeError("payee registry not set up: run python -m server.ledger.setup_payees")
+    record = reg.record(customer_id)
+    matched = bool(record) and reg.matches(customer_id, account_number, routing)
+    out = {**P.status_for(record, matched), "customer_id": customer_id, "mode": reg.mode,
+           "account_last4": P.last4(account_number),
+           "on_file": {"payee_name": record.get("payee_name"), "account_last4": record.get("account_last4"),
+                       "verified_at": record.get("verified_at"), "changed_at": record.get("changed_at")}
+           if record else None}
+    log_event("payee_check", None, ACTOR, {"customer_id": customer_id, "status": out["status"],
+                                           "match": out["match"], "account_last4": out["account_last4"],
+                                           "payee_name": payee_name, "mode": reg.mode,
+                                           "cooling_off_until": out["cooling_off_until"]})
+    return out
+
+
+def payee_register(customer_id: str, payee_name: str, account_number: str, routing: str) -> dict:
+    """DEMO: record a new or changed account (admin). It starts a 72-hour cooling-off period."""
+    from server.ledger import payees as P
+    reg = payee_registry(admin=True)
+    if reg is None:
+        raise RuntimeError("payee registry not set up: run python -m server.ledger.setup_payees")
+    reg.put(customer_id, payee_name, account_number, routing, P._now(), None, "demo change")
+    log_event("payee_changed", None, ACTOR, {"customer_id": customer_id, "account_last4": P.last4(account_number),
+                                             "cooling_off_hours": P.COOLING_OFF_HOURS})
+    return {"ok": True, "customer_id": customer_id, "account_last4": P.last4(account_number),
+            "status": "cooling_off"}
+
+
+def payees_raw() -> dict:
+    reg = payee_registry()
+    if reg is None:
+        raise RuntimeError("payee registry not set up: run python -m server.ledger.setup_payees")
+    return {"mode": reg.mode, "collection": "payees", "documents": reg.raw(),
+            "note": "read straight from the database without the encryption key"
+            if reg.mode != "local_hmac" else "local mode: keyed hashes (no MongoDB)"}
+
+
+def payees_reseed() -> int:
+    from server.ledger import payees as P
+    reg = payee_registry(admin=True)
+    return P.seed(reg) if reg is not None else 0
 
 
 def verify_payment(intent_id: str) -> Optional[dict]:

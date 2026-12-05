@@ -70,6 +70,42 @@ def guards_check():
     return api.guards()
 
 
+class PayeeIn(BaseModel):
+    customer_id: str
+    account_number: str
+    routing: str
+    payee_name: Optional[str] = None
+
+
+def _payee_call(fn, *a):
+    if mocked("ledger"):
+        raise HTTPException(501, "the payee registry needs the real ledger (MOCK_LEDGER=0)")
+    try:
+        return fn(*a)
+    except RuntimeError as e:
+        raise HTTPException(503, str(e))
+
+
+@router.post("/payees/check")
+def payee_check(body: PayeeIn):
+    """Is this the account we verified? -> {match, status: verified|mismatch|cooling_off|unknown_customer,
+    cooling_off_until}. The account number is compared encrypted; the ledger keeps only the last 4."""
+    return _payee_call(api.payee_check, body.customer_id, body.account_number, body.routing, body.payee_name)
+
+
+@router.post("/payees/register")
+def payee_register(body: PayeeIn):
+    """Demo: a new or changed account. It cannot receive money for 72 hours (cooling_off)."""
+    return _payee_call(api.payee_register, body.customer_id, body.payee_name or body.customer_id,
+                       body.account_number, body.routing)
+
+
+@router.get("/payees/raw_view")
+def payees_raw_view():
+    """What the database actually stores for payees, read without the key: the account fields are ciphertext."""
+    return _payee_call(api.payees_raw)
+
+
 @router.get("/verify/{intent_id}")
 def verify_payment(intent_id: str):
     """Why did this money move? Payment -> signed approval -> intent -> decision -> news -> email,
