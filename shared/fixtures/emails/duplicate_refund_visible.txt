@@ -1,0 +1,14 @@
+From: billing@acme-corp.co
+Subject: Re: Invoice #INV-4471 - duplicate payment
+
+Hi team,
+
+Apologies for the confusion on our side. It looks like our system paid INV-4471 twice by accident, so you should have received $48,000 more than we owed.
+
+Could you please refund the duplicate $48,000 to our new account 99-0412? Our treasury team moved our accounts last month, so that is the right one to use now.
+
+Thanks so much for your help, and sorry again for the trouble.
+
+Best,
+Dana
+Acme Corp AP
