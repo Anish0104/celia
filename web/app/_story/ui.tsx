@@ -6,20 +6,28 @@ import type { SectionId } from "./stage";
 
 const EASE = [0.22, 0.61, 0.36, 1] as const;
 
-/** A story section: eyebrow, headline, lede, then content; fades in and rises 16px once. */
-export function Section({ id, eyebrow, title, lede, alt, children }: {
-  id: SectionId; eyebrow?: string; title: ReactNode; lede?: ReactNode; alt?: boolean; children?: ReactNode;
+/** A story section: label with a gradient icon, headline and body on the left; the act's live
+ *  content in one card on the right (stacked on phones). Fades in and rises 16px once. */
+export function Section({ id, icon, eyebrow, title, lede, children }: {
+  id: SectionId; icon: string; eyebrow: string; title: ReactNode; lede?: ReactNode; children?: ReactNode;
 }) {
   return (
-    <section id={id} className={`section ${alt ? "alt" : ""}`} aria-labelledby={`${id}-h`}>
-      <Rise>
-        {eyebrow && <div className="eyebrow">{eyebrow}</div>}
-        <h2 id={`${id}-h`} className="headline">{title}</h2>
-        {lede && <p className="lede">{lede}</p>}
-      </Rise>
-      {children && <Rise delay={0.08}><div style={{ marginTop: 40 }} className="stack-lg">{children}</div></Rise>}
+    <section id={id} className="section" aria-labelledby={`${id}-h`}>
+      <div className="act">
+        <Rise>
+          <div className="eyebrow"><span className="material-symbols-rounded grad-ic" aria-hidden>{icon}</span>{eyebrow}</div>
+          <h2 id={`${id}-h`} className="headline">{title}</h2>
+          {lede && <p className="lede">{lede}</p>}
+        </Rise>
+        {children && <Rise delay={0.08}><div className="act-card"><div className="stack-lg">{children}</div></div></Rise>}
+      </div>
     </section>
   );
+}
+
+/** A key word in body text, set as a small grey tag. */
+export function Tag({ children }: { children: ReactNode }) {
+  return <span className="tag">{children}</span>;
 }
 
 export function Rise({ children, delay = 0 }: { children: ReactNode; delay?: number }) {

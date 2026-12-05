@@ -1,9 +1,11 @@
 "use client";
+import { useEffect, useState } from "react";
+import QRCode from "qrcode";
 import { MOCK, usd } from "@/lib/api";
 import { Fingerprint, Pill } from "../_components/labels";
 import { overLimit, useDemo } from "./demo";
 import { useSay, type Say } from "./stage";
-import { CountUp, Section, Status } from "./ui";
+import { CountUp, Section, Status, Tag } from "./ui";
 
 // 3 · You approve the exact terms: over Celia's limit -> the phone -> signed -> payment link ->
 // installment received (sandbox). Then the tamper test: change the terms after signing.
@@ -30,8 +32,9 @@ export default function ApproveSection() {
   useSay("approve", say);
 
   return (
-    <Section id="approve" eyebrow="3 · Approval" title="You approve the exact terms."
-      lede="Above her limit, Celia stops and asks. You sign the exact plan on your phone with Face ID. Only signed terms can create a payment link.">
+    <Section id="approve" icon="fingerprint" eyebrow="3 · Approval" title="You approve the exact terms."
+      lede={<>Above her limit, Celia stops and asks. You sign the exact plan on your phone with Face ID. Change one <Tag>cent</Tag> afterwards
+        and the signature breaks.</>}>
       {!dec && <div className="card alt"><p className="muted" style={{ margin: 0 }}>Celia hasn&apos;t decided anything yet.</p></div>}
 
       {dec && !intent && (
@@ -65,14 +68,19 @@ export default function ApproveSection() {
             <div className="label">The exact terms</div>
             <Fingerprint hash={intent.hash} ok={!broken && intent.status !== "invalid"} />
           </div>
-          <div className="huge" style={{ margin: "10px 0 4px" }}>{t.installments} × {usd(t.amount_each_cents)}</div>
+          <div className="huge" style={{ margin: "8px 0 4px" }}>{t.installments} × {usd(t.amount_each_cents)}</div>
           <div className="muted">every {t.interval_days} days from {t.start_date} · total {usd(intent.total_cents)} · paid to the account on file</div>
 
           <div className="stack" style={{ marginTop: 24 }}>
             {intent.status === "pending" && (
-              <Status tone="ask" sub={MOCK ? "Fixture mode: signing needs the backend." : "Open /approve on the phone and approve with Face ID."}>
-                Waiting for your Face ID…
-              </Status>
+              <div className="row" style={{ alignItems: "center", flexWrap: "nowrap" }}>
+                {!MOCK && <PhoneQr />}
+                <div style={{ flex: 1 }}>
+                  <Status tone="ask" sub={MOCK ? "Fixture mode: signing needs the backend." : "Scan to open /approve on the phone, then approve with Face ID."}>
+                    Waiting for your Face ID…
+                  </Status>
+                </div>
+              </div>
             )}
             {signed && <Status tone="ok" sub={intent.signed_at}>Signed by {intent.signed_by ?? "you"}</Status>}
             {intent.status === "invalid" && <Status tone="bad">Signature invalid · nothing moves</Status>}
@@ -87,7 +95,7 @@ export default function ApproveSection() {
           </div>
 
           {signed && (
-            <div style={{ marginTop: 28, paddingTop: 22, borderTop: "1px solid var(--line)" }}>
+            <div style={{ marginTop: 22, paddingTop: 18, borderTop: "1px dashed var(--line)" }}>
               <div className="label">What if someone changes the terms after you sign?</div>
               <div className="row" style={{ marginTop: 12 }}>
                 <button className="danger" onClick={d.runTamper} disabled={d.busy}>{d.phase === "tampering" ? "Changing…" : "Tamper with the amount"}</button>
@@ -95,7 +103,7 @@ export default function ApproveSection() {
               {tamper && (
                 <div className="stack" style={{ marginTop: 16 }}>
                   {typeof tamper.old_value === "number" && typeof tamper.new_value === "number" && (
-                    <p style={{ margin: 0, fontSize: 24, fontWeight: 650 }}>
+                    <p style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>
                       {tamper.field?.replace(/_/g, " ")}: {usd(tamper.old_value)} → <span className="red">{usd(tamper.new_value)}</span>
                     </p>
                   )}
@@ -114,4 +122,11 @@ export default function ApproveSection() {
       {d.error && <p className="red" style={{ fontSize: 16 }}>{d.error}</p>}
     </Section>
   );
+}
+
+/** QR code for <this origin>/approve, so the approver's phone opens the right page. */
+function PhoneQr() {
+  const [img, setImg] = useState("");
+  useEffect(() => { QRCode.toDataURL(`${window.location.origin}/approve`, { margin: 1, width: 200 }).then(setImg).catch(() => {}); }, []);
+  return img ? <img className="qr" src={img} alt="QR code that opens /approve" width={104} height={104} /> : null;
 }

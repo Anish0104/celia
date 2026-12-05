@@ -10,8 +10,8 @@ export default function IdeaBars({ decision, colorOf, blocked: grey }: { decisio
 
   const bar = (v: number, max: number, color: string) => (
     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-      <div style={{ flex: 1, height: 14, background: "var(--bg-alt)", borderRadius: 4 }}>
-        <div style={{ width: `${(v / max) * 100}%`, height: "100%", background: color, borderRadius: 4 }} />
+      <div style={{ flex: 1, height: 10, background: "var(--bg-alt)", borderRadius: 6 }}>
+        <div style={{ width: `${(v / max) * 100}%`, height: "100%", background: color, borderRadius: 6 }} />
       </div>
       <span style={{ minWidth: 92, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{usd(v)}</span>
     </div>
@@ -27,19 +27,19 @@ export default function IdeaBars({ decision, colorOf, blocked: grey }: { decisio
           const blocked = i.policy?.allowed === false;
           const winner = !decision.abstain && i.idea_id === decision.winner_id;
           const c = blocked ? grey : colorOf(i.idea_id);
+          const fill = winner ? "var(--brand-x)" : "var(--bar-other)";
           return (
             <div key={i.idea_id} style={{ display: "contents" }}>
-              <div style={{ padding: "10px 12px", borderRadius: 14, border: `2px solid ${winner ? "var(--green)" : "transparent"}`,
-                background: winner ? "var(--green-soft)" : undefined }}>
-                <div style={{ fontWeight: 700, color: blocked ? "var(--muted)" : "var(--text)" }}>
-                  <span style={{ color: c }}>●</span> {i.label}
+              <div style={{ padding: "12px 0 0", borderTop: "1px dashed var(--line)", marginTop: 4 }}>
+                <div className="row" style={{ gap: 8, fontSize: 14, fontWeight: 600, color: blocked ? "var(--muted)" : "var(--text)" }}>
+                  <span style={{ color: c }} aria-hidden>●</span> {i.label}
+                  {winner && <span className="pill green">least regret</span>}
                 </div>
-                {winner && <div className="green" style={{ fontSize: 15 }}>✓ least regret</div>}
-                {blocked && <div className="muted" style={{ fontSize: 14 }}>
+                {blocked && <div className="muted" style={{ fontSize: 13 }}>
                   Blocked by a rule: {(i.policy.violations ?? []).map((v: any) => v.message || v.rule).join("; ")}</div>}
               </div>
-              <div style={{ opacity: blocked ? 0.55 : 1 }}><span className="label m-only">Average recovered</span>{bar(i.sim?.recovered_mean_cents ?? 0, maxRec, c)}</div>
-              <div style={{ opacity: blocked ? 0.55 : 1 }}><span className="label m-only">Worst-case regret</span>{bar(i.sim?.max_regret_cents ?? 0, maxReg, c)}</div>
+              <div style={{ opacity: blocked ? 0.55 : 1 }}><span className="label m-only">Average recovered</span>{bar(i.sim?.recovered_mean_cents ?? 0, maxRec, fill)}</div>
+              <div style={{ opacity: blocked ? 0.55 : 1 }}><span className="label m-only">Worst-case regret (lower is better)</span>{bar(i.sim?.max_regret_cents ?? 0, maxReg, fill)}</div>
             </div>
           );
         })}

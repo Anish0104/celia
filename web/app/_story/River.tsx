@@ -11,7 +11,7 @@ export const SERIES = {
 };
 export const BLOCKED = { light: "#b0b0b6", dark: "#5c5c62" };
 
-const W = 1100, H = 400, M = { l: 70, r: 270, t: 16, b: 40 };
+const W = 460, H = 280, M = { l: 44, r: 10, t: 10, b: 28 };
 const PW = W - M.l - M.r, PH = H - M.t - M.b;
 const SAMPLES = 80;
 const REVEAL_MS = 2600;
@@ -71,9 +71,6 @@ export default function River({ decision, colorOf, blocked }: { decision: any; c
   }, "") + ` H${x(xMax)}`;
   const color = (i: any) => (i.policy?.allowed === false ? blocked : colorOf(i.idea_id));
 
-  // direct labels at the right end, nudged apart
-  const labels = ideas.map((i) => ({ i, y: y(bands[i.idea_id][SAMPLES].mid) })).sort((a, b) => a.y - b.y);
-  for (let k = 1; k < labels.length; k++) labels[k].y = Math.max(labels[k].y, labels[k - 1].y + 24);
 
   const yTicks = Array.from({ length: 5 }, (_, k) => (yMax * k) / 4);
   const xTicks = Array.from({ length: 5 }, (_, k) => Math.round((xMax * k) / 4));
@@ -95,11 +92,11 @@ export default function River({ decision, colorOf, blocked }: { decision: any; c
         {yTicks.map((v) => (
           <g key={v}>
             <line x1={M.l} x2={M.l + PW} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeWidth={1} />
-            <text x={M.l - 10} y={y(v) + 5} textAnchor="end" fontSize={15} fill="var(--muted)">{kUsd(v)}</text>
+            <text x={M.l - 10} y={y(v) + 5} textAnchor="end" fontSize={12} fill="var(--muted)">{kUsd(v)}</text>
           </g>
         ))}
         {xTicks.map((d) => (
-          <text key={d} x={x(d)} y={H - 12} textAnchor="middle" fontSize={15} fill="var(--muted)">day {d}</text>
+          <text key={d} x={x(d)} y={H - 12} textAnchor="middle" fontSize={12} fill="var(--muted)">day {d}</text>
         ))}
         <g clipPath="url(#reveal)">
           {ideas.map((i) => {
@@ -117,14 +114,7 @@ export default function River({ decision, colorOf, blocked }: { decision: any; c
             );
           })}
         </g>
-        {t > 0.98 && labels.map(({ i, y: ly }) => (
-          <g key={i.idea_id}>
-            <circle cx={M.l + PW + 14} cy={ly - 5} r={5} fill={color(i)} />
-            <text x={M.l + PW + 24} y={ly} fontSize={16} fill={i.policy?.allowed === false ? "var(--muted)" : "var(--text)"}>
-              {i.label.length > 24 ? `${i.label.slice(0, 23)}…` : i.label}{i.policy?.allowed === false ? " ⛔" : ""}
-            </text>
-          </g>
-        ))}
+        
         {hoverDay != null && (
           <line x1={x(hoverDay)} x2={x(hoverDay)} y1={M.t} y2={M.t + PH} stroke="var(--muted)" strokeWidth={1} />
         )}

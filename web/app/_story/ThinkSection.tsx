@@ -6,7 +6,7 @@ import { useDemo } from "./demo";
 import IdeaBars from "./IdeaBars";
 import River, { BLOCKED, SERIES } from "./River";
 import { useSay, type Say } from "./stage";
-import { Section, Status } from "./ui";
+import { Section, Status, Tag } from "./ui";
 
 const DEBOUNCE_MS = 300;
 
@@ -51,8 +51,9 @@ export default function ThinkSection() {
   useSay("think", say);
 
   return (
-    <Section id="think" eyebrow="2 · Thinking" title="Celia thinks it through."
-      lede="She plays out each plan in many possible futures and picks the one she'd regret least if things go badly. Ideas that break a rule are greyed out. When she can't tell, she says so.">
+    <Section id="think" icon="psychology" eyebrow="2 · Thinking" title="Celia thinks it through."
+      lede={<>She plays out each plan in many possible futures and picks the one she&apos;d regret least. Ideas that break a
+        rule are greyed out. When she can&apos;t tell, she asks <Tag>one question</Tag> instead of guessing.</>}>
       {!dec && (
         <div className="card alt">
           <p style={{ margin: 0 }} className="muted">Nothing to think about yet.</p>
@@ -68,7 +69,7 @@ export default function ThinkSection() {
             <div className="row" style={{ justifyContent: "space-between" }}>
               <div>
                 <div className="label">The River of Futures</div>
-                <div style={{ fontSize: 24, fontWeight: 650, letterSpacing: "-0.02em", marginTop: 4 }}>{futures} per plan</div>
+                <div style={{ fontSize: 18, fontWeight: 600, letterSpacing: "-0.02em", marginTop: 4, color: "var(--text-title)" }}>{futures} per plan</div>
               </div>
               <div className="row" style={{ gap: 6 }}>
                 {ranOnArchil && <Pill tone="accent">run on Archil</Pill>}
@@ -79,6 +80,16 @@ export default function ThinkSection() {
             <p className="muted" style={{ fontSize: 14, margin: "8px 0 4px" }}>
               Money recovered over time · each thin line is one possible future · the band holds the middle 80%
             </p>
+            <div className="row" style={{ gap: "4px 14px", fontSize: 13, margin: "4px 0 2px" }}>
+              {ideas.map((i) => {
+                const blocked = i.policy?.allowed === false;
+                return (
+                  <span key={i.idea_id} style={{ color: blocked ? "var(--muted)" : "var(--text)" }}>
+                    <span aria-hidden style={{ color: blocked ? BLOCKED[theme] : colorOf(i.idea_id) }}>●</span> {i.label}{blocked ? " (blocked)" : ""}
+                  </span>
+                );
+              })}
+            </div>
             {dec.futures_preview
               ? <River decision={dec} colorOf={colorOf} blocked={BLOCKED[theme]} />
               : <p className="muted">This decision has no futures to draw.</p>}
@@ -89,7 +100,7 @@ export default function ThinkSection() {
           <div className="card">
             <div className="row" style={{ justifyContent: "space-between" }}>
               <label className="label" htmlFor="risk">What if the customer is riskier? Chance they default</label>
-              <div style={{ fontSize: 28, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+              <div style={{ fontSize: 22, fontWeight: 600, fontVariantNumeric: "tabular-nums", color: "var(--text-title)" }}>
                 {shownP != null ? `${Math.round(shownP * 100)}%` : "Celia's estimate"}
               </div>
             </div>
@@ -103,10 +114,10 @@ export default function ThinkSection() {
             : winner && <Status tone="ok" sub={dec.explanation}>Least regret: {winner.label}</Status>}
 
           {dec.abstain && kq?.text && (
-            <div className="card" style={{ border: "1px solid var(--amber)" }}>
+            <div className="card alt" style={{ border: "1px solid var(--amber)" }}>
               <div className="label">The one question that decides it</div>
-              <div style={{ fontSize: 34, fontWeight: 700, letterSpacing: "-0.025em", margin: "10px 0" }}>{kq.text}</div>
-              <div style={{ fontSize: 20 }}>If yes: <b>{labelOf(kq.if_yes)}</b> · If no: <b>{labelOf(kq.if_no)}</b></div>
+              <div style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.02em", margin: "8px 0", color: "var(--text-title)" }}>{kq.text}</div>
+              <div style={{ fontSize: 14 }}>If yes: <b>{labelOf(kq.if_yes)}</b> · If no: <b>{labelOf(kq.if_no)}</b></div>
             </div>
           )}
         </>

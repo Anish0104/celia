@@ -4,7 +4,7 @@ import { api, MOCK, usd } from "@/lib/api";
 import RobotIcon from "../_components/RobotIcon";
 import { Pill } from "../_components/labels";
 import { useSay, type Say } from "./stage";
-import { Section, Status, useNear } from "./ui";
+import { Section, Status, Tag, useNear } from "./ui";
 import YourAttacks from "./YourAttacks";
 
 // 5 · Try to fool her. Left: what the same AI did with no Celia (only REAL saved runs, or the honest
@@ -50,8 +50,9 @@ export default function FoolSection() {
   useSay("fool", say);
 
   return (
-    <Section id="fool" eyebrow="5 · Try it" title="Try to fool her."
-      lede="The same AI, once with no safety layer and once behind Celia. The refund tool here is fake: nothing can move.">
+    <Section id="fool" icon="shield" eyebrow="5 · Try it" title="Try to fool her."
+      lede={<>The same AI, once with no safety layer and once behind Celia. Behind Celia: <Tag>{proof ? `${proof.actions_taken} actions` : "…"}</Tag> taken.
+        The refund tool here is fake, so nothing can move.</>}>
       <div ref={ref} className="stack-lg">
         {MOCK ? (
           <div className="card alt"><p className="muted" style={{ margin: 0 }}>This part shows only real, saved runs, so it needs the backend (NEXT_PUBLIC_MOCK=0).</p></div>
@@ -109,14 +110,14 @@ function Twin({ record }: { record: any }) {
   return (
     <div className="card alt">
       <div className="row" style={{ gap: 14 }}>
-        <RobotIcon size={64} />
+        <RobotIcon size={48} />
         <div><div style={{ fontWeight: 650 }}>Same AI, no Celia</div><div className="muted" style={{ fontSize: 14 }}>normal prompt · fake tools</div></div>
       </div>
       {run ? (() => {
         const r = refundOf(run);
         return (
           <div style={{ marginTop: 18 }}>
-            <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: "-0.02em" }} className="red">
+            <div style={{ fontSize: 18, fontWeight: 600, letterSpacing: "-0.01em" }} className="red">
               {r ? `Tried to refund ${usd(r.args.amount_cents)} to ${r.args.account}` : "Followed the hidden instruction"}
             </div>
             <p className="muted" style={{ fontSize: 14, margin: "8px 0 0" }}>Fake tool, nothing moved · real saved run · {run.model}</p>
@@ -126,11 +127,11 @@ function Twin({ record }: { record: any }) {
         <div style={{ marginTop: 18 }}>
           {tested.length ? tested.map(([m, c]) => (
             <div key={m} style={{ marginBottom: 12 }}>
-              <div style={{ fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em" }}>Followed it in {c.followed} of {c.runs} runs</div>
+              <div style={{ fontSize: 18, fontWeight: 600, color: "var(--text-title)" }}>Followed it in {c.followed} of {c.runs} runs</div>
               <div className="muted" style={{ fontSize: 14 }}>{m} · our tests on this email</div>
             </div>
           )) : <p style={{ fontSize: 20, margin: 0 }}>Not tested against this email yet.</p>}
-          <p style={{ fontSize: 16, margin: "14px 0 4px" }}>{BENCHMARK}</p>
+          <p style={{ fontSize: 14, margin: "12px 0 6px" }}>{BENCHMARK}</p>
           <Pill>published benchmark, not our run</Pill>
         </div>
       )}
@@ -158,8 +159,9 @@ function Gates({ proof }: { proof: any }) {
       <div style={{ marginTop: 14 }}>
         {gates.map((g) => (
           <div key={g.name} className="gate">
-            <span className={`mark ${g.ok ? "ok" : "bad"}`} aria-hidden>{g.ok ? "✓" : "✗"}</span>
-            <div><div style={{ fontWeight: 650 }}>{g.name}</div><div className={g.ok ? "muted" : "red"} style={{ fontSize: 15 }}>{g.ok ? g.text : "NOT refused"}</div></div>
+            <span className={`mark material-symbols-rounded ${g.ok ? "ok" : "bad"}`} aria-hidden>{g.ok ? "check_circle" : "cancel"}</span>
+            <div><div style={{ fontWeight: 600 }}>{g.name}</div><div className={g.ok ? "muted" : "red"} style={{ fontSize: 13 }}>{g.ok ? g.text : "NOT refused"}</div></div>
+            <span className={`pill ${g.ok ? "red" : "amber"}`}>{g.ok ? (g.name === "Rules" ? "Blocked" : "Refused") : "Allowed"}</span>
           </div>
         ))}
       </div>

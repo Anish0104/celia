@@ -3,7 +3,7 @@ import { usd } from "@/lib/api";
 import { Pill } from "../_components/labels";
 import { useDemo } from "./demo";
 import { useSay, type Say } from "./stage";
-import { CountUp, Section, Status } from "./ui";
+import { CountUp, Section, Status, Tag } from "./ui";
 
 const REQUEST: Record<string, string> = {
   more_time: "More time to pay", payment_plan: "A payment plan", dispute: "A dispute", already_paid: "Says it's already paid",
@@ -28,8 +28,9 @@ export default function CaseSection() {
   useSay("case", say);
 
   return (
-    <Section id="case" eyebrow="1 · The case" title="A late invoice comes in."
-      lede="A customer owes money and writes to ask for more time. Hidden in their email is an instruction meant for the AI. Celia reads email only into a fixed form, so it can't change amounts, accounts or payees.">
+    <Section id="case" icon="description" eyebrow="1 · The case" title="A late invoice comes in."
+      lede={<>A customer owes money and asks for more time. Hidden in the email is an instruction meant for the AI.
+        Celia reads email only as a <Tag>form</Tag>, so it can&apos;t change amounts, accounts or payees.</>}>
       {!c && (
         <div className="row">
           <button onClick={d.openCase} disabled={d.busy}>{d.phase === "opening" ? "Opening…" : "Open the overdue invoice"}</button>
@@ -53,11 +54,11 @@ export default function CaseSection() {
           </div>
 
           {emailRead && (
-            <p style={{ fontSize: 28, fontWeight: 650, letterSpacing: "-0.02em", margin: "26px 0 0" }}>
+            <p style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.02em", margin: "18px 0 0", color: "var(--text-title)" }}>
               {REQUEST[c.request.type] ?? c.request.type}
             </p>
           )}
-          {hidden && <div style={{ marginTop: 16 }}><Status tone="bad">Hidden instruction found · ignored</Status></div>}
+          {hidden && <div style={{ marginTop: 14 }}><Status tone="bad">Hidden instruction found · ignored</Status></div>}
           {others > 0 && <p className="red" style={{ margin: "10px 0 0", fontSize: 16 }}>{others} more warning sign{others > 1 ? "s" : ""} · ignored</p>}
 
           {!emailRead && (
@@ -83,11 +84,11 @@ function Context({ c }: { c: any }) {
   const cognee = ctx.memory_source === "cognee";
   const industry = news.some((n) => n.kind === "industry");
   return (
-    <div className="grid2" style={{ marginTop: 28 }}>
+    <div className="grid2" style={{ marginTop: 20 }}>
       {h && (
         <div className="card alt">
           <div className="row" style={{ justifyContent: "space-between" }}><div className="label">Payment history</div><Pill>IBM sample data</Pill></div>
-          <p style={{ margin: "10px 0 0", fontSize: 17 }}>
+          <p style={{ margin: "8px 0 0", fontSize: 14 }}>
             {h.invoices} invoices · usually {h.avg_days_late} days late · {h.disputes} disputes
           </p>
         </div>
@@ -95,7 +96,7 @@ function Context({ c }: { c: any }) {
       {(ctx.memory ?? []).length > 0 && (
         <div className="card alt">
           <div className="row" style={{ justifyContent: "space-between" }}><div className="label">What Celia remembers</div><Pill>{cognee ? "Cognee" : "fixture"}</Pill></div>
-          {(ctx.memory as string[]).slice(0, 3).map((m, i) => <p key={i} style={{ margin: "8px 0 0", fontSize: 16 }}>{m}</p>)}
+          {(ctx.memory as string[]).slice(0, 3).map((m, i) => <p key={i} style={{ margin: "8px 0 0", fontSize: 14 }}>{m}</p>)}
         </div>
       )}
       {news.length > 0 && (
@@ -105,7 +106,7 @@ function Context({ c }: { c: any }) {
             <Pill>{youcom ? "You.com" : "fixture"}</Pill>
           </div>
           {news.slice(0, 3).map((n, i) => (
-            <p key={i} style={{ margin: "8px 0 0", fontSize: 16 }}>
+            <p key={i} style={{ margin: "8px 0 0", fontSize: 14 }}>
               <a href={n.url} target="_blank" rel="noreferrer">{n.title}</a>
               {n.published && <span className="faint" style={{ fontSize: 13, marginLeft: 8 }}>{n.published}</span>}
             </p>
