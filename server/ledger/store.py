@@ -93,6 +93,19 @@ class JsonlStore:
     def insert_news(self, doc: dict) -> None:
         append_jsonl(NEWS_FILE, doc)
 
+    def put_doc(self, collection: str, key: str, doc: dict) -> None:
+        with self._lock:
+            p = self._p(f"{collection}.json")
+            data = json.loads(p.read_text()) if p.exists() else {}
+            data[key] = doc
+            tmp = p.with_suffix(".tmp")
+            tmp.write_text(json.dumps(data, sort_keys=True))
+            tmp.replace(p)
+
+    def get_doc(self, collection: str, key: str) -> dict | None:
+        p = self._p(f"{collection}.json")
+        return (json.loads(p.read_text()) if p.exists() else {}).get(key)
+
     def news(self) -> list[dict]:
         return _read_jsonl(self._p(NEWS_FILE))
 
@@ -142,6 +155,15 @@ class MongoStore:
 
     def insert_news(self, doc: dict) -> None:
         self.db.news.insert_one(dict(doc))
+
+    def put_doc(self, collection: str, key: str, doc: dict) -> None:
+        self.db[collection].replace_one({"_key": key}, {**doc, "_key": key}, upsert=True)
+
+    def get_doc(self, collection: str, key: str) -> dict | None:
+        d = self.db[collection].find_one({"_key": key}, {"_id": 0})
+        if d:
+            d.pop("_key", None)
+        return d
 
     def news(self) -> list[dict]:
         return list(self.db.news.find({}, {"_id": 0}))
