@@ -15,12 +15,6 @@ export default function Inbox() {
   const [at, setAt] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
   const [hello, setHello] = useState("Morning, CFO.");
-  // every time the app is opened (a new tab or a fresh launch), start at the entrance; once per visit
-  useEffect(() => {
-    let welcomed = true;
-    try { welcomed = sessionStorage.getItem("celia_welcomed") === "1"; } catch { /* private mode: skip it */ }
-    if (!welcomed) window.location.replace(`/welcome${window.location.search}`);
-  }, []);
   useEffect(() => { setHello(greeting()); const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   usePoll(async () => { const [i, t] = await Promise.all([listIntents(), getTrust()]); setIntents(i); setTrust(t); setAt(Date.now()); }, 2000);
   const items: ContextItem[] = [
