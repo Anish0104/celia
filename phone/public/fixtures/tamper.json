@@ -1,0 +1,8 @@
+{
+  "field": "terms.amount_each_cents",
+  "old_value": 1600000,
+  "new_value": 1800000,
+  "hash_before": "d8e83de052160efea110ac6fccf27411aba0679eee02985dd5c4cb21a48bd1da",
+  "hash_after": "525a1d84cd1253dc106a738019890961e568acab4377f0c5d33afeec6736a074",
+  "valid": false
+}

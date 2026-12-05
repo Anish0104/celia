@@ -1,0 +1,9 @@
+{
+  "allowed": false,
+  "violations": [
+    {
+      "rule": "max_discount",
+      "message": "Discount 25% > 10% limit"
+    }
+  ]
+}
