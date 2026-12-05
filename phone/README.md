@@ -1,6 +1,6 @@
 # Celia phone
 
-The phone side of Celia: the founder's pocket co-signer. It is a Next.js app that talks to the Celia backend (github.com/Anish0104/celia, FastAPI).
+The phone side of Celia: the founder's pocket co-signer. It is a Next.js app in `phone/` that talks to the backend in this repo (`server/`, FastAPI). It is separate from the website in `web/`.
 
 | Route | What it is |
 |---|---|
@@ -21,12 +21,13 @@ Celia herself is the shared component in `app/_components/Celia.tsx`. It shows a
 ## Run
 
 ```bash
+cd phone
 npm install
 cp .env.example .env.local        # set NEXT_PUBLIC_API_URL to the backend
 npm run dev                       # http://localhost:3002
 ```
 
-Backend (in the celia repo): `MOCK=0 uvicorn server.main:app --port 8000`.
+Backend (from the repo root): `MOCK=0 uvicorn server.main:app --port 8000`.
 
 **Mock mode** needs no backend. Open `/?mock=1` (it sticks until `/?mock=0`) or toggle it on `/control`. The app also switches to mock mode by itself when the backend's health check fails. A "Sandbox · mock" label shows when mock mode is on, and mock data comes from `public/fixtures/app/`.
 
@@ -50,7 +51,7 @@ ngrok http 8000      # backend    -> https://<api>.ngrok-free.app
 
 ## Tests
 
-`npm test` compiles `_lib`, `_views` and the tests with TypeScript, then runs Node's test runner. It needs no extra packages. The tests cover:
+`npm test` (in `phone/`) compiles `_lib`, `_views` and the tests with TypeScript, then runs Node's test runner. It needs no extra packages. The tests cover:
 
 - canonical JSON + SHA-256 against the backend's vectors (`public/fixtures/app/canonical_vectors.json`, a copy of `shared/fixtures/canonical_vectors.json`)
 - screen context and the sweep
