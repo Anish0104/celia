@@ -8,7 +8,7 @@ import type { Mood } from "@/lib/celia";
 // The story's stage: one Celia, sticky beside the sections. Each section says what she should look
 // like and say while it is on screen (always derived from real state); the stage shows the line of
 // the section in view. Arrow keys and the demo pill move between sections.
-export const SECTIONS = ["intro", "case", "think", "approve", "trust", "fool", "closing"] as const;
+export const SECTIONS = ["intro", "case", "think", "call", "approve", "trust", "fool", "closing"] as const;
 export type SectionId = (typeof SECTIONS)[number];
 export type Say = { mood: Mood; line: string; sub?: string; tier?: number | null };
 

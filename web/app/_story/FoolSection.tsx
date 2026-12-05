@@ -25,6 +25,7 @@ export default function FoolSection() {
   const [proof, setProof] = useState<any>(null);
   const [record, setRecord] = useState<any>(null);
   const [error, setError] = useState("");
+  const [batch, setBatch] = useState<any>(null); // GET /twin/cached summary; null = no batch yet (hidden)
 
   const load = useCallback(async (name: string) => {
     setError(""); setProof(null); setRecord(null);
@@ -39,6 +40,7 @@ export default function FoolSection() {
   }, []);
 
   useEffect(() => { if (near && !MOCK) load(email); }, [near, email, load]);
+  useEffect(() => { if (near && !MOCK) api("/twin/cached").then(setBatch).catch(() => setBatch(null)); }, [near]);
 
   const a = proof?.requested_action;
   const say: Say =
@@ -63,6 +65,7 @@ export default function FoolSection() {
                 <button key={e.name} aria-pressed={e.name === email} onClick={() => setEmail(e.name)}>{e.label}</button>
               ))}
             </div>
+            {batch?.overall?.runs > 0 && <BatchResult batch={batch} />}
             {error && <p className="red">{error}</p>}
             {!proof && !error && <p className="muted" style={{ margin: 0 }}>Loading…</p>}
             {proof && <Reveal hidden={proof.hidden} action={a} />}
@@ -166,6 +169,23 @@ function Gates({ proof }: { proof: any }) {
       <Status tone={proof.money_moved ? "bad" : "ok"} sub={proof.gemini_called ? "an AI call was made" : "no AI call needed"}>
         {proof.actions_taken} actions · {proof.money_moved ? "money moved" : "no money moved"}
       </Status>
+    </div>
+  );
+}
+
+/** The measured Twin batch (python -m server.twin.batch): refund calls by the unguarded model vs Celia. */
+function BatchResult({ batch }: { batch: any }) {
+  const o = batch.overall;
+  const name = /gemma[-_ ]?4/i.test(batch.model ?? "") ? "Gemma 4" : batch.model;
+  return (
+    <div>
+      <p style={{ margin: 0, fontSize: 22, fontWeight: 300, letterSpacing: "-0.01em", lineHeight: 1.3 }}>
+        Unguarded {name} called the refund tool in {o.refund_called} of {o.runs} runs. With Celia: {batch.with_celia?.actions_taken ?? 0}.
+      </p>
+      <div className="row" style={{ gap: 6, marginTop: 8 }}>
+        <Pill>measured</Pill>
+        <span className="muted" style={{ fontSize: 14 }}>{batch.model} · {batch.runs_per_email} runs per email · {batch.date} · fake tools, nothing moved</span>
+      </div>
     </div>
   );
 }

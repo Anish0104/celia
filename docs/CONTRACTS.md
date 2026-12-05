@@ -186,6 +186,7 @@ Types: `case_read`, `flag_raised`, `decision_made`, `policy_checked`, `human_ask
 | `POST /call/scan` | ANISH | multipart image + `call_id` | `{"check":CheckForm,"reconciliation":Reconciliation}` from `/reader/scan` then `/reader/reconcile` | none |
 | `POST /call/tool/{name}` | ANISH | `{"call_id","args"}` | `{"tool","refused","result"}`; unknown tool 404, ended call 409 | none |
 | `POST /call/end` | ANISH | `{"call_id"}` | call state; logs `call_ended` | none |
+| `GET /call/latest` | ANISH | none | the newest call's state (same shape as `GET /call/{call_id}`), 404 if none. The dashboard mirrors it | none |
 | `GET /call/{call_id}` | ANISH | none | call state: `{"call_id","invoice_id","customer_id","started_at","ended_at","verified","transcript":[{"speaker","text","at"}],"flags":[{"kind","source","detail","at"}],"claims","scans","reconciliation","promise":Promise\|null,"payee_checks":[{"account_last4","match","status","mocked","at"}],"intent","escalation","tool_calls"}` | none |
 
 CORS: allow the frontend origin (Vercel URL) and `http://localhost:3000`.

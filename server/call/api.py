@@ -148,6 +148,13 @@ def state(call_id: str) -> dict:
     return {k: v for k, v in c.items() if k != "tool_calls"} | {"tool_calls": c["tool_calls"][-20:]}
 
 
+def latest() -> dict:
+    """The newest call (the dashboard mirrors it; the phone that runs it is a different device)."""
+    if not CALLS:
+        raise HTTPException(404, {"error": "no_calls"})
+    return state(next(reversed(CALLS)))  # dicts keep insertion order: the last one started
+
+
 # ---------- ephemeral token (Gemini Live, v1beta)
 
 def live_model() -> str:
@@ -272,11 +279,12 @@ _WORD_DIGITS = {"zero": "0", "oh": "0", "o": "0", "one": "1", "two": "2", "three
 
 
 def normalize_invoice(spoken: str | None) -> str | None:
-    """'INV-4471', 'inv 4471', '4471', 'four four seven one' -> 'INV-4471'. Anything else -> None."""
+    """'INV-4471', 'inv 4471', 'invoice number 4471', '4471', 'four four seven one' -> 'INV-4471'.
+    Anything else -> None."""
     s = (spoken or "").lower()
     s = re.sub(r"\b(" + "|".join(_WORD_DIGITS) + r")\b", lambda m: _WORD_DIGITS[m.group(1)], s)
     s = re.sub(r"[^a-z0-9]", "", s)
-    s = re.sub(r"^(invoice|inv)", "", s)
+    s = re.sub(r"^(invoice|inv)(number|num|no)?", "", s)
     if not s.isdigit():
         return None
     return f"INV-{s.lstrip('0') or '0'}"

@@ -200,7 +200,7 @@ def test_lock_is_per_call(client):
 
 
 @pytest.mark.parametrize("spoken", ["INV-4471", "INV 4471", "4471", "inv4471", "invoice 4471",
-                                    "four four seven one", "INV-04471"])
+                                    "four four seven one", "INV-04471", "invoice number 4471", "inv no. 4471"])
 def test_spoken_invoice_forms(spoken):
     assert api.normalize_invoice(spoken) == "INV-4471"
 
@@ -316,6 +316,15 @@ def test_ended_call_refuses_tools(client):
     client.post("/call/end", json={"call_id": cid})
     r = client.post("/call/tool/get_case", json={"call_id": cid, "args": {}})
     assert r.status_code == 409
+
+
+def test_latest_call(client):
+    assert client.get("/call/latest").status_code == 404
+    a = start(client)
+    b = start(client)
+    say(client, b, "Okay, we'll send the rest, $16,000, by the 15th")
+    st = client.get("/call/latest").json()
+    assert st["call_id"] == b and st["call_id"] != a and len(st["transcript"]) == 1
 
 
 def test_unknown_call_is_404(client):

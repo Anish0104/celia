@@ -45,5 +45,19 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
   return r.json();
 }
 
+/** multipart POST (e.g. a check image to /call/scan); real backend only */
+export async function apiForm<T = any>(path: string, form: FormData): Promise<T> {
+  const r = await fetch(`${BASE}${path}`, { method: "POST", body: form, headers: { "ngrok-skip-browser-warning": "true" } });
+  if (!r.ok) {
+    let detail = "";
+    try { const j = await r.json(); detail = JSON.stringify(j.detail ?? j); } catch {}
+    throw new ApiError(r.status, `POST ${path} -> ${r.status}${detail ? `: ${detail}` : ""}`);
+  }
+  return r.json();
+}
+
+/** Server-sent events (GET /events/stream); null in fixture mode */
+export const eventsUrl = () => (MOCK ? null : `${BASE}/events/stream`);
+
 export const usd = (cents: number) =>
   (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });

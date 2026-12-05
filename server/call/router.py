@@ -67,6 +67,11 @@ def end(body: CallIn):
     return api.end(body.call_id)
 
 
+@router.get("/latest")
+def latest():
+    return api.latest()
+
+
 @router.get("/{call_id}")
 def get(call_id: str):
     return api.state(call_id)

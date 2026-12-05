@@ -43,8 +43,12 @@ export default function ThinkSection() {
   const ranOnArchil = /archil/i.test(String(dec?.ran_on ?? ""));
   const futures = dec ? `${Number(dec.n_futures).toLocaleString()} futures${dec.n_worlds ? ` × ${dec.n_worlds} worlds` : ""}` : "";
 
+  const news = d.news;
   const say: Say =
-    d.rerunning || d.phase === "deciding" ? { mood: "thinking", line: "Re-running the futures…" }
+    d.phase === "news" ? { mood: "thinking", line: "News about Acme. Re-running the futures…" }
+    : news?.changed && kq?.text ? { mood: "asking", line: kq.text, sub: "News changed my mind." }
+    : news?.changed ? { mood: "asking", line: "News changed my mind.", sub: winner ? `Now: ${winner.label}.` : undefined }
+    : d.rerunning || d.phase === "deciding" ? { mood: "thinking", line: "Re-running the futures…" }
     : !dec ? { mood: "idle", line: "I'll think once the email arrives." }
     : dec.abstain ? { mood: "asking", line: "I'm not sure. You decide.", sub: dec.abstain_reason ?? undefined }
     : { mood: "idle", line: `I'd pick: ${winner?.label ?? "the least-regret plan"}.`, sub: `Tested ${ideas.length} plans, ${futures} each.` };
@@ -65,6 +69,7 @@ export default function ThinkSection() {
 
       {dec && (
         <>
+          {news && <NewsRow news={news} rerunning={d.phase === "news"} />}
           <div>
             <div className="row" style={{ justifyContent: "space-between" }}>
               <div className="label">The River of Futures</div>
@@ -111,7 +116,7 @@ export default function ThinkSection() {
             ? <Status tone="ask" sub={dec.abstain_reason}>I&apos;m not sure. You decide.</Status>
             : winner && <Status tone="ok" sub={dec.explanation}>Least regret: {winner.label}</Status>}
 
-          {dec.abstain && kq?.text && (
+          {(dec.abstain || news?.changed) && kq?.text && (
             <div className="card alt">
               <div className="label">The one question that decides it</div>
               <div style={{ fontSize: 22, fontWeight: 300, letterSpacing: "-0.01em", lineHeight: 1.3, margin: "8px 0" }}>{kq.text}</div>
@@ -121,5 +126,13 @@ export default function ThinkSection() {
         </>
       )}
     </Section>
+  );
+}
+
+/** "News changed my mind": the headline that triggered the re-run, tagged as illustrative. */
+function NewsRow({ news, rerunning }: { news: { title: string; changed: boolean | null }; rerunning: boolean }) {
+  const head = news.changed ? "News changed my mind" : rerunning || news.changed === null ? "News arrived · re-running…" : "News arrived · same plan";
+  return (
+    <Status tone="ask" sub={<>{news.title} <Pill>Illustrative</Pill></>}>{head}</Status>
   );
 }

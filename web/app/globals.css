@@ -215,6 +215,23 @@ input[type=range] { padding: 0; background: none; border: 0; accent-color: var(-
 .chips button { height: 34px; padding: 0 14px; font-size: 14px; background: none; color: var(--ink); border: 1px solid var(--rule); }
 .chips button[aria-pressed=true] { background: var(--btn-bg); color: var(--btn-ink); border-color: var(--btn-bg); }
 
+/* ---------- the call (/call and "On the call") */
+.mic-wrap { display: grid; justify-items: center; gap: 10px; margin: 24px 0 8px; }
+.mic { position: relative; width: 88px; height: 88px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+.mic.on { background: none; color: var(--red); border: 1.5px solid var(--red); }
+.mic.on::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 1px solid var(--red); opacity: 0;
+  animation: micRing 1.8s ease-out infinite; }
+@keyframes micRing { 0% { transform: scale(.92); opacity: .6; } 100% { transform: scale(1.18); opacity: 0; } }
+.transcript { list-style: none; margin: 20px 0 0; padding: 0; display: grid; }
+.transcript li { display: grid; grid-template-columns: 56px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--hair); font-size: 16px; line-height: 1.45; }
+.transcript li:first-child { border-top: 0; }
+.transcript .who { font-size: 13px; font-weight: 500; color: var(--ink-soft); padding-top: 2px; }
+.transcript li.pending { color: var(--ink-soft); }
+.cam { width: 100%; border-radius: 14px; background: #000; aspect-ratio: 4 / 3; object-fit: cover; }
+.qr-pop { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgba(0,0,0,.25); }
+.qr-pop > div { background: var(--bg); border: 1px solid color-mix(in srgb, var(--rule) 50%, transparent); border-radius: 20px; padding: 24px;
+  display: grid; justify-items: center; gap: 12px; text-align: center; }
+
 /* ---------- story pieces */
 .ideabars { display: grid; grid-template-columns: 1fr; gap: 6px; }
 .d-only { display: none; }

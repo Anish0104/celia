@@ -23,3 +23,9 @@ export const Arrow = ({ size = 18 }: { size?: number }) => <Svg size={size}><pat
 export const Chevron = ({ size = 18 }: { size?: number }) => <Svg size={size}><path d="M9 6l6 6-6 6" /></Svg>;
 export const Check = ({ size = 20 }: { size?: number }) => <Svg size={size}><path d="M5 12.5l4.5 4.5L19 7" /></Svg>;
 export const Cross = ({ size = 20 }: { size?: number }) => <Svg size={size}><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></Svg>;
+export const Mic = ({ size = 28 }: { size?: number }) => (
+  <Svg size={size}><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></Svg>
+);
+export const Camera = ({ size = 20 }: { size?: number }) => (
+  <Svg size={size}><path d="M4 8h3l1.5-2h7L17 8h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></Svg>
+);

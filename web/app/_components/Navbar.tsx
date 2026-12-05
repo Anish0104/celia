@@ -9,7 +9,7 @@ import ThemeToggle from "./ThemeToggle";
 // Transparent at the top; a faint rule appears once you scroll. On phones the links move into a
 // full-screen menu that slides in from the right.
 const LINKS = [
-  { id: "case", label: "The case" }, { id: "think", label: "Thinking" }, { id: "approve", label: "Approval" },
+  { id: "case", label: "The case" }, { id: "think", label: "Thinking" }, { id: "call", label: "Call" }, { id: "approve", label: "Approval" },
   { id: "trust", label: "Trust" }, { id: "fool", label: "Try it" },
 ];
 

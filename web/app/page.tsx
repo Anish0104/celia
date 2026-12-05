@@ -5,6 +5,7 @@ import { MOCK } from "@/lib/api";
 import Celia from "./_components/Celia";
 import TrustRings from "./_components/TrustRings";
 import ApproveSection from "./_story/ApproveSection";
+import CallSection from "./_story/CallSection";
 import CaseSection from "./_story/CaseSection";
 import DemoPill from "./_story/DemoPill";
 import { DemoProvider, useDemo } from "./_story/demo";
@@ -39,6 +40,7 @@ function Page() {
           <div>
             <CaseSection />
             <ThinkSection />
+            <CallSection />
             <ApproveSection />
             <TrustSection />
             <FoolSection />
