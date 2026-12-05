@@ -32,12 +32,12 @@ export default function MockPay({ params }: { params: Promise<{ id: string }> })
   const paid = outcome || intent.status === "paid";
 
   return (
-    <div className="card" style={{ maxWidth: 420, margin: "24px auto", textAlign: "center" }}>
+    <div className="phone"><div className="card" style={{ textAlign: "center" }}>
       <p><span className="pill amber">sandbox · no real money</span></p>
       <h2>Installment 1 of {t.installments}: {usd(t.amount_each_cents)}</h2>
       <p className="muted">{intent.customer_id} · {intent.intent_id} · to the account on file</p>
 
-      {!paid && <button onClick={settle} disabled={busy}>{busy ? "Settling…" : "Simulate payment received"}</button>}
+      {!paid && <div className="stack"><button onClick={settle} disabled={busy}>{busy ? "Settling…" : "Simulate payment received"}</button></div>}
       {paid && <h2 className="green">Payment received ✓</h2>}
       {outcome && (
         <p className="muted">
@@ -49,6 +49,6 @@ export default function MockPay({ params }: { params: Promise<{ id: string }> })
         </p>
       )}
       {error && <p className="red">{error}</p>}
-    </div>
+    </div></div>
   );
 }

@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import IntentApproval from "../IntentApproval";
+import Celia from "../../_components/Celia";
+import { useTrustTier } from "@/lib/useTrustTier";
 
 // Phone approval for whatever intent is newest and still pending (Anish).
 // Polls GET /intents/latest every 2 s (fixture intent.json in mock mode), so the phone can sit on
@@ -15,6 +17,7 @@ export default function ApproveLatest() {
   const busy = useRef(false);                   // a Touch ID prompt is open: don't switch intents
   const done = useRef<Set<string>>(new Set());  // intents already signed or rejected here
   const shown = useRef<string | null>(null);    // intent_id currently on screen
+  const tier = useTrustTier();
 
   useEffect(() => {
     let stop = false;
@@ -41,10 +44,13 @@ export default function ApproveLatest() {
 
   if (!intent)
     return (
-      <div className="card" style={{ maxWidth: 420, margin: "24px auto", textAlign: "center" }}>
-        <h2>Waiting for an approval request…</h2>
-        <p className="muted">Checking every 2 seconds.</p>
-        {error && <p className="red">{error}</p>}
+      <div className="phone">
+        <div className="card" style={{ textAlign: "center" }}>
+          <div style={{ display: "grid", placeItems: "center" }}><Celia mood="sleepy" tier={tier} size={150} /></div>
+          <h2 style={{ marginBottom: 4 }}>Nothing to approve</h2>
+          <p className="muted" style={{ marginTop: 0 }}>I&apos;ll ask you here when something is over my limit. Checking every 2 seconds.</p>
+          {error && <p className="red">{error}</p>}
+        </div>
       </div>
     );
 
