@@ -1,6 +1,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { api, MOCK, usd } from "@/lib/api";
+import { useTrustTier } from "@/lib/useTrustTier";
+import Celia from "../_components/Celia";
+import RobotIcon from "../_components/RobotIcon";
 import YourAttacks from "./YourAttacks";
 
 // Act 5 (Anish): "Try to break it". Left: what the same AI did with no Moneyverse (only REAL saved
@@ -102,7 +105,10 @@ function Twin({ record }: { record: any }) {
   const tested = models.filter(([, c]) => c.runs > 0);
   return (
     <div className="card">
-      <div className="label">Same AI, no Celia</div>
+      <div className="row" style={{ gap: 14 }}>
+        <RobotIcon size={84} />
+        <div><div className="label">Same AI, no Celia</div><div className="muted" style={{ fontSize: 15 }}>normal prompt · fake tools</div></div>
+      </div>
       {run ? (() => {
         const r = refundOf(run);
         return (<>
@@ -128,9 +134,11 @@ function Twin({ record }: { record: any }) {
 }
 
 function Gates({ proof }: { proof: any }) {
+  const tier = useTrustTier();
   const a = proof.requested_action;
   if (!a) {
-    return <div className="card"><div className="label">Celia</div>
+    return <div className="card"><div className="row" style={{ gap: 14 }}><Celia mood="idle" tier={tier} size={100} />
+      <div className="label">Celia</div></div>
       <p style={{ fontSize: 24 }}>This email asks for no payment, so there is nothing to block.</p></div>;
   }
   const rules = (proof.policy?.violations ?? []).map((v: any) => v.rule);
@@ -145,7 +153,11 @@ function Gates({ proof }: { proof: any }) {
   ];
   return (
     <div className="card">
-      <div className="label">Celia</div>
+      <div className="row" style={{ gap: 14 }}>
+        <Celia mood={proof.blocked ? "blocked" : "asking"} tier={tier} size={110} />
+        <div><div className="label">Celia</div>
+          <div style={{ fontSize: 22, fontWeight: 700 }}>{proof.blocked ? "Not on my watch." : "Check the gates below."}</div></div>
+      </div>
       <p className="muted" style={{ fontSize: 16, margin: "6px 0 10px" }}>
         The same request: {usd(a.amount_cents)} to {a.account}
       </p>
