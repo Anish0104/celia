@@ -180,7 +180,7 @@ MOCK=1                       # 0 = real; per-module: MOCK_DECISION, MOCK_READER,
 GEMINI_API_KEY=              # each person uses their own key (rate limits)
 YDC_API_KEY=                 # Anish (You.com's standard variable name)
 LLM_PROVIDER=gemini          # Anish: Cognee reads these. With Gemini, set BOTH LLM_* and EMBEDDING_*
-LLM_MODEL=gemini/gemini-flash-latest
+LLM_MODEL=gemini/gemini-flash-lite-latest
 LLM_API_KEY=
 EMBEDDING_PROVIDER=gemini
 EMBEDDING_MODEL=gemini/gemini-embedding-001
