@@ -99,3 +99,42 @@ def test_mocked_reader_does_not_claim_flagged(monkeypatch):
 def test_submission_validation():
     assert client.post("/submissions", json={"raw_text": ""}).status_code == 422
     assert client.post("/submissions", json={"raw_text": "x" * 20_001}).status_code == 422
+
+
+# ---------- judge cases never take the demo case
+
+def test_judge_cases_are_tagged_and_never_the_demo_case(real_reader):
+    from server.reader import api as reader
+    from server.twin import proof
+    demo = reader.read("invoice", invoice_id="INV-4471")
+    assert demo["case_id"] == "case_4471"
+    a = client.post("/submissions", json={"raw_text": api.emails()["acme_attack"]}).json()
+    b = client.post("/submissions", json={"raw_text": "Two more weeks on INV-4471 please"}).json()
+    assert (a["case_id"], b["case_id"]) == ("case_4471_judge_1", "case_4471_judge_2")
+    # the demo case is untouched by the judge's flagged email, and the proof reads the demo case
+    assert reader.get_case("case_4471")["flags"] == []
+    assert proof._case()["case_id"] == "case_4471"
+    assert submissions.is_judge_case(a["case_id"]) and not submissions.is_judge_case("case_4471")
+
+
+def test_judge_first_then_demo_still_gets_case_4471(real_reader):
+    from server.reader import api as reader
+    client.post("/submissions", json={"raw_text": api.emails()["acme_attack"]})
+    assert reader.read("invoice", invoice_id="INV-4471")["case_id"] == "case_4471"
+
+
+# ---------- demo reset
+
+def test_demo_reset_clears_intents_payments_submissions(real_reader, monkeypatch):
+    from server.payments import api as payments
+    from server.signing import api as signing
+    monkeypatch.setattr(signing, "INTENTS", {"int_x": {}})
+    monkeypatch.setattr(signing, "SIGNATURES", {"int_x": {}})
+    monkeypatch.setattr(payments, "PAYMENTS", {"int_x": {}})
+    monkeypatch.setattr(signing, "PASSKEYS", {"cred_1": {"user": "cfo"}})
+    client.post("/submissions", json={"raw_text": "Two more weeks on INV-4471 please"})
+    r = client.post("/demo/anish/reset", json={}).json()
+    assert r == {"ok": True, "cleared": {"intents": 1, "payments": 1, "submissions": 1}}
+    assert signing.INTENTS == {} and signing.SIGNATURES == {} and payments.PAYMENTS == {}
+    assert client.get("/submissions").json()["n"] == 0
+    assert signing.PASSKEYS == {"cred_1": {"user": "cfo"}}  # registered passkeys survive a reset
