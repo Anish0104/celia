@@ -3,3 +3,6 @@
 *.xlsx
 # Runtime state
 trust_state.json
+cases.json
+idea_cache.json
+*.tmp
