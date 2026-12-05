@@ -55,6 +55,7 @@ export interface AskResponse {
   answer: string; anchor: string | null;
   citations: { source: Source; ref_id: string; label: string }[];
   followups: string[]; refused: null | "action_not_allowed" | "not_on_screen";
+  canned?: boolean; // answered from the fixture book because the server has no assistant
 }
 
 // ---------- GET /verify/{intent_id} (server/ledger/receipt.py)

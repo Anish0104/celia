@@ -249,6 +249,7 @@ function MarginNote({ note, onCollapse, older }: { note: Note; onCollapse: () =>
       <p>{text}</p>
       <div className="cites">{r.citations.map((c) => (
         <button key={c.ref_id + c.label} className="cite" onClick={() => cite(c.ref_id)}>{c.source.toUpperCase()} · {c.label}</button>))}</div>
+      {r.canned && <p className="fine">Canned answer: the assistant isn&apos;t on this backend yet.</p>}
       {older > 0 && <button className="ghost small" onClick={onCollapse}>Collapse · {older + 1} notes</button>}
     </div>
   );

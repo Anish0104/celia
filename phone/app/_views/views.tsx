@@ -189,15 +189,20 @@ function stepBody(s: VerifyStep) {
 export function VerifyView({ v }: { v: Verify }) {
   const order: VerifyStep["step"][] = ["payment", "signed_approval", "intent", "decision", "news", "email"];
   const steps = [...v.steps].sort((a, b) => order.indexOf(a.step) - order.indexOf(b.step));
+  // Nothing signed yet: there are no signed terms to compare, so "terms match" is waiting, not failed.
+  const unsigned = !steps.some((s) => s.step === "signed_approval");
+  const state = (k: keyof Verify["checks"]) => unsigned && k === "terms_match" ? "wait" : v.checks[k]?.ok ? "ok" : "bad";
+  const failed = CHECKS.some(([k]) => state(k) === "bad");
   return (
     <div className="screen verify">
-      <h1>{v.verified ? "Verified" : "Not verified"}</h1>
+      <h1>{failed ? "Not verified" : unsigned ? "Not signed yet" : "Verified"}</h1>
       <p className="muted">Why this money moved: {v.id}</p>
       <ul className="checks">{CHECKS.map(([k, title, sub]) => {
-        const ok = !!v.checks[k]?.ok;
-        return <li key={k} className={`check ${ok ? "ok" : "bad"}`} data-ctx={`check_${k}`}>
-          <span className="mark" aria-hidden>{ok ? "✓" : "✕"}</span>
-          <span><b>{title}</b><span className="muted block">{ok ? sub : "Failed. Nothing should move on this."}</span></span></li>;
+        const st = state(k);
+        return <li key={k} className={`check ${st}`} data-ctx={`check_${k}`}>
+          <span className="mark" aria-hidden>{st === "ok" ? "✓" : st === "wait" ? "…" : "✕"}</span>
+          <span><b>{title}</b><span className="muted block">{st === "ok" ? sub
+            : st === "wait" ? "Waiting for your signature. Nothing moves until you sign." : "Failed. Nothing should move on this."}</span></span></li>;
       })}</ul>
       <h2>Walking back</h2>
       <ol className="steps">{steps.map((s, n) => (

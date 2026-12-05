@@ -93,3 +93,13 @@ test("verify: three checks, then payment back to email", () => {
   assert.equal((h2.match(/class="check bad"/g) || []).length, 1);
   assert.ok(h2.indexOf('data-ctx="step_payment"') < h2.indexOf('data-ctx="step_email"'));
 });
+
+test("verify: an unsigned intent is waiting, not failed", () => {
+  const v = fx("verify");
+  const unsigned = { ...v, verified: false, steps: v.steps.filter((s: any) => s.step !== "payment" && s.step !== "signed_approval"),
+    checks: { ...v.checks, terms_match: { ok: false } } };
+  const html = renderToStaticMarkup(<VerifyView v={unsigned} />);
+  assert.ok(html.includes("Not signed yet") && !html.includes("Not verified"));
+  assert.equal((html.match(/class="check wait"/g) || []).length, 1);
+  assert.equal((html.match(/class="check bad"/g) || []).length, 0);
+});
