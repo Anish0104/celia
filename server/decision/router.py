@@ -33,6 +33,21 @@ def decide(body: DecideIn):
     return mock_or("decision", "decision", lambda: api.decide(_case(body.case_id), body.assumptions, body.fast))
 
 
+@router.get("/p_pay_by")
+def p_pay_by(customer_id: str, amount_cents: int, due_date: str):
+    """Chance the customer pays amount_cents by due_date (YYYY-MM-DD), from the survival model.
+    For the call's promise card. p = timing alone; p_with_default_risk applies the 2-10% default grid."""
+    from server.decision import promise
+    from shared.config import mocked
+    if mocked("decision"):
+        return {"customer_id": customer_id, "amount_cents": amount_cents, "due_date": due_date, "p": 0.5,
+                "p_with_default_risk": {"low": 0.45, "high": 0.49}, "label": "fixture", "model_version": "fixture"}
+    try:
+        return promise.p_pay_by(customer_id, amount_cents, due_date)
+    except ValueError as e:
+        raise HTTPException(422, f"bad input: {e}")
+
+
 @router.get("/decisions/latest")
 def latest(customer_id: str):
     """The customer's open case and its latest decision (after a news re-run, the new one)."""

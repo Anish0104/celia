@@ -282,3 +282,9 @@ def get_decision(decision_id: str) -> Optional[dict]:
 def latest_for_customer(customer_id: str) -> Optional[dict]:
     """{case_id, decision_id, winner_id, ts} of the customer's open case, or None."""
     return ledger.load_doc(OPEN_CASES, customer_id) if customer_id else None
+
+
+def p_pay_by(customer_id: str, amount_cents: int, due_date: str, as_of: Optional[date] = None) -> dict:
+    """Chance the customer pays amount_cents by due_date. See promise.py."""
+    from server.decision import promise
+    return promise.p_pay_by(customer_id, amount_cents, due_date, as_of)
