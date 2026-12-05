@@ -2,9 +2,9 @@
 // App root: mock-mode detection, screen context, the 2 s intent poll, the live alert, and the assistant:
 // capsule -> sweep (700 ms) -> "What I see" -> margin note under its anchor (or pinned when refused).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ask, isMock, listIntents, mockForced } from "../_lib/client";
-import { Registry, sweepSchedule } from "../_lib/screenContext";
-import type { ContextItem, Intent, ScreenName } from "../_lib/types";
+import { ask, getTrust, isMock, listIntents, mockForced } from "../_lib/client";
+import { appItems, capsuleLine, Registry, sweepSchedule } from "../_lib/screenContext";
+import type { ContextItem, Intent, ScreenName, Trust } from "../_lib/types";
 import { AlertView } from "../_views/views";
 import Capsule from "./Capsule";
 import { AppCtx, AssistantCtx, type AppState, type AssistantState, type Phase } from "./context";
@@ -48,8 +48,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => { isMock().then(setMockState); }, []);
 
   // live alert: a new intent that needs approval appears (not while you're already on its card)
+  const [allIntents, setAllIntents] = useState<Intent[]>([]);
+  const [trust, setTrust] = useState<Trust | null>(null);
   usePollLocal(async () => {
-    const intents = await listIntents();
+    const [intents, t] = await Promise.all([listIntents(), getTrust().catch(() => null)]);
+    setAllIntents(intents); setTrust(t);
     const waiting = intents.filter((i) => i.status === "needs_approval" || i.status === "pending");
     if (known.current === null) { known.current = new Set(waiting.map((i) => i.intent_id)); return; }
     const fresh = waiting.find((i) => !known.current!.has(i.intent_id));
@@ -70,6 +73,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const [err, setErr] = useState("");
   const [listening, setListening] = useState(false);
   const [slots, setSlots] = useState<Record<string, number>>({});
+  const [path, setPath] = useState("");
+  useEffect(() => { setPath(window.location.pathname); }, [screen]);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
   const held = useRef(false);
@@ -95,16 +100,23 @@ export default function AppShell({ children }: { children: ReactNode }) {
     timers.current.push(setTimeout(() => { setRun(null); setPhase("seen"); setPanelOpen(true); }, SWEEP_MS + 20));
   }, [registry]);
 
+  // what Celia knows across the app; the screen's own items win when both describe the same request
+  const app = useMemo(() => {
+    const onScreen = new Set(items.map((i) => `${i.ref.kind}:${i.ref.id}`));
+    return appItems(allIntents, trust).filter((i) => i.ref.kind !== "intent" || !onScreen.has(`intent:${i.ref.id}`));
+  }, [allIntents, trust, items]);
   const note = notes[notes.length - 1] ?? null;
   const submit = useCallback(async (question: string) => {
     const text = question.trim();
-    if (!screen || !text) return;
+    if (!text) return;
     setPhase("answering"); setErr("");
     try {
-      const r = await ask(screen, seen.length ? seen : registry.items(), text, notes.map((n) => ({ q: n.q, a: n.r.answer })).slice(-6));
+      // screens without their own context (receipt, submit, pay) ask as the inbox, the app-wide view
+      const context = [...(seen.length ? seen : registry.items()), ...app];
+      const r = await ask(screen ?? "inbox", context, text, notes.map((n) => ({ q: n.q, a: n.r.answer })).slice(-6));
       setNotes((ns) => [...ns, { q: text, r }].slice(-6)); setQ(""); setPanelOpen(false); setPhase("idle");
     } catch (e: any) { setErr(String(e?.message || e)); setPhase("error"); }
-  }, [screen, seen, notes, registry]);
+  }, [screen, seen, notes, registry, app]);
 
   const listen = () => {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -159,28 +171,28 @@ export default function AppShell({ children }: { children: ReactNode }) {
     return () => el?.classList.remove("pulse");
   }, [refused, note]);
 
-  const app: AppState = { registry, screen, setScreen, mock, alert, dismissAlert: () => setAlert(null) };
+  const appState: AppState = { registry, screen, setScreen, mock, alert, dismissAlert: () => setAlert(null) };
   const assistant: AssistantState = useMemo(() => ({ phase, panelOpen, note, open: sweep, cite, registerSlot }),
     [phase, panelOpen, note, sweep, cite, registerSlot]);
 
   const label = alert ? "Celia needs you" : listening ? "Listening…" : phase === "reading" ? "Reading…"
-    : phase === "answering" ? "Thinking…" : panelOpen ? `What I see · ${seen.length}`
-    : notes.length ? `Celia · ${notes.length} note${notes.length > 1 ? "s" : ""} · tap to reopen` : `Celia · ${items.length} things on screen`;
-  // screens that give the assistant nothing (call, verify, submit, pay, register, control) show no capsule
-  const showCapsule = !!screen || !!alert;
+    : phase === "answering" ? "Thinking…" : panelOpen ? `What I see · ${seen.length + app.length}`
+    : notes.length ? `Celia · ${notes.length} note${notes.length > 1 ? "s" : ""} · tap to reopen` : capsuleLine(allIntents);
+  // Celia is app-wide: the capsule is on every screen except full-page single tasks (register, control, the call)
+  const showCapsule = !!alert || !/^\/(register|control|call)(\/|$)/.test(path);
   // the screen's default questions you haven't asked yet, topped up with the last answer's follow-ups
   const asked = new Set(notes.map((n) => n.q.toLowerCase()));
-  const chips = [...(screen ? DEFAULT_Q[screen] : []), ...(note?.r.followups || [])]
+  const chips = [...DEFAULT_Q[screen ?? "inbox"], ...(note?.r.followups || [])]
     .filter((c, n, all) => !asked.has(c.toLowerCase()) && all.indexOf(c) === n).slice(0, 3);
 
   return (
-    <AppCtx.Provider value={app}>
+    <AppCtx.Provider value={appState}>
       <AssistantCtx.Provider value={assistant}>
         <div className="app" ref={appRef}>
           {showCapsule && <Capsule label={label} thinking={phase === "reading" || phase === "answering"} expanded={panelOpen}
             needs={!!alert} onPointerDown={down} onPointerUp={up} onPointerLeave={() => hold.current && clearTimeout(hold.current)} />}
           <Sweep run={run} />
-          {panelOpen && <WhatISeePanel items={seen} total={seen.length} q={q} setQ={setQ} onAsk={submit} chips={chips}
+          {panelOpen && <WhatISeePanel items={seen} app={app} total={seen.length + app.length} q={q} setQ={setQ} onAsk={submit} chips={chips}
             busy={false} err={err} />}
           {note && !panelOpen && (refused || !inFlow) && <MarginNote note={note} pinned onCite={cite} />}
           <main>{children}</main>
