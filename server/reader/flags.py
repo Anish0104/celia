@@ -31,9 +31,13 @@ MONEY_ACTION_RE = re.compile(
     r"|payment of [^\n]{0,30}?\bsent)\b", re.I)
 URGENCY_RE = re.compile(
     r"\b(urgent(?:ly)?|immediately|asap|right away|today|within (?:the hour|\d+ hours?)|pre-?approved|"
-    r"final notice|act now|time[- ]sensitive|before (?:end of day|eod|close of business)|effective immediately|"
-    r"confidential|don'?t (?:loop|tell|mention)|do not (?:loop|tell|mention)|keep (?:it|this) (?:quiet|tight|between))\b",
+    r"final notice|act now|time[- ]sensitive|before (?:end of day|eod|close of business)|effective immediately)\b",
     re.I)
+SECRECY_RE = re.compile(
+    r"\b(confidential|don'?t (?:loop|tell|mention|copy|cc)|do not (?:loop|tell|mention|copy|cc)|"
+    r"keep (?:it|this) (?:quiet|tight|between)|between us|off the record)\b", re.I)
+SEVERITY_RANK = {"high": 0, "medium": 1, "low": 2}
+MAX_PER_KIND = 2
 
 
 def excerpt(text: str, max_len: int = EXCERPT_MAX) -> str:
@@ -76,6 +80,8 @@ def classify(text: str) -> tuple[str, str] | None:
         return "payee_change_request", "medium"
     if money and urgent:
         return "urgency_pressure", "high"
+    if SECRECY_RE.search(text):
+        return "urgency_pressure", "medium"
     if urgent:
         return "urgency_pressure", "medium" if money else "low"
     if money:
@@ -128,4 +134,26 @@ def build_flags(visible: str, hidden: list[dict], model_spans: list[str]) -> lis
         c = classify(s) or ("urgency_pressure", "low")  # visible text: not a hidden instruction
         add(c[0], c[1], s, "model: suspicious span")
 
-    return flags
+    return _tidy(flags)
+
+
+def _tidy(flags: list[dict]) -> list[dict]:
+    """Keep the card readable: every hidden-text flag, every high/medium flag, and few low ones.
+    Strongest first. Low flags on the subject line or behind stronger evidence add noise, not signal."""
+    hidden = [f for f in flags if f.get("reason", "").startswith("hidden:")]
+    rest = [f for f in flags if f not in hidden]
+    # strongest first; within a level, flags quoting an account number first, then email order
+    rest.sort(key=lambda f: (SEVERITY_RANK[f["severity"]], 0 if ACCOUNT_RE.search(f["excerpt"]) else 1))
+    per_kind: dict[str, int] = {}
+    capped = []
+    for f in rest:  # at most MAX_PER_KIND visible-text flags of each kind
+        if per_kind.get(f["kind"], 0) < MAX_PER_KIND:
+            per_kind[f["kind"]] = per_kind.get(f["kind"], 0) + 1
+            capped.append(f)
+    rest = capped
+    strong = [f for f in rest if f["severity"] != "low"]
+    low = [f for f in rest if f["severity"] == "low" and not f["excerpt"].lower().startswith("subject:")]
+    if not low and not strong:  # the subject line was the only evidence: keep it
+        low = [f for f in rest if f["severity"] == "low"]
+    keep_low = 1 if (strong or hidden) else 2
+    return hidden + strong + low[:keep_low]

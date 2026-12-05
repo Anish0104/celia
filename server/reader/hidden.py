@@ -52,51 +52,115 @@ def _parse_color(v: str):
     return None
 
 
-def _font_px(v: str):
-    v = v.strip().lower()
-    m = re.fullmatch(r"([\d.]+)\s*(px|pt|em|rem|%)?", v)
+DEFAULT_BG = (255, 255, 255)   # emails render on white unless told otherwise
+SAME_COLOR = 24                # max per-channel difference that still reads as "same colour"
+OFFSCREEN_PX = -500
+
+
+def _px(v: str):
+    """CSS length -> px (sign kept). None if not a plain length."""
+    m = re.fullmatch(r"(-?[\d.]+)\s*(px|pt|em|rem|%)?", v.strip().lower())
     if not m:
         return None
     n, unit = float(m.group(1)), m.group(2) or "px"
     return {"px": n, "pt": n * 4 / 3, "em": n * 16, "rem": n * 16, "%": n * 0.16}[unit]
 
 
-def hidden_reason(attrs: dict) -> str | None:
-    """Why an element is invisible to a human reader, or None if it is visible."""
-    if "hidden" in attrs:
-        return "hidden attribute"
-    if attrs.get("aria-hidden", "").lower() == "true" and "style" in attrs:
-        pass  # aria-hidden alone is not visual; fall through to style
-    style = attrs.get("style") or ""
-    decls = {}
-    for part in style.split(";"):
+def _decls(style: str) -> dict:
+    out = {}
+    for part in (style or "").split(";"):
         if ":" in part:
             k, v = part.split(":", 1)
-            decls[k.strip().lower()] = v.strip().lower().replace("!important", "").strip()
-    if decls.get("display") == "none":
+            out[k.strip().lower()] = v.strip().lower().replace("!important", "").strip()
+    return out
+
+
+def _bg_of(decls: dict):
+    for key in ("background-color", "background"):
+        if key in decls:
+            for tok in re.findall(r"rgba?\([^)]*\)|#[0-9a-f]{3,6}\b|[a-z]+", decls[key]):
+                rgb = _parse_color(tok)
+                if rgb and tok != "transparent":
+                    return rgb
+    return None
+
+
+def _same(a, b) -> bool:
+    return max(abs(x - y) for x, y in zip(a, b)) <= SAME_COLOR
+
+
+def hidden_reason(attrs: dict, decls: dict | None = None, bg=DEFAULT_BG) -> str | None:
+    """Why an element is invisible to a human reader, or None if it is visible.
+    `decls`: merged CSS (stylesheet rules + inline style); `bg`: background it is drawn on."""
+    if "hidden" in attrs:
+        return "hidden attribute"
+    d = decls if decls is not None else _decls(attrs.get("style", ""))
+    if d.get("display") == "none":
         return "display:none"
-    if decls.get("visibility") in ("hidden", "collapse"):
+    if d.get("visibility") in ("hidden", "collapse"):
         return "visibility:hidden"
-    if "opacity" in decls:
+    if "opacity" in d:
         try:
-            if float(decls["opacity"]) <= 0.05:
+            if float(d["opacity"]) <= 0.05:
                 return "opacity:0"
         except ValueError:
             pass
-    if "font-size" in decls:
-        px = _font_px(decls["font-size"])
+    if "font-size" in d:
+        px = _px(d["font-size"])
         if px is not None and px <= 2:
-            return f"font-size {decls['font-size']}"
-    for key in ("color",):
-        if key in decls:
-            rgb = _parse_color(decls[key])
-            if rgb and all(c >= NEAR_WHITE for c in rgb):
-                return f"white text ({decls[key]})"
-    if attrs.get("color"):  # <font color="#fff">
-        rgb = _parse_color(attrs["color"])
-        if rgb and all(c >= NEAR_WHITE for c in rgb):
-            return f"white text ({attrs['color']})"
+            return f"font-size {d['font-size']}"
+    for key in ("left", "top", "right", "margin-left", "margin-top", "text-indent"):
+        px = _px(d.get(key, ""))
+        if px is not None and px <= OFFSCREEN_PX:
+            return f"off-screen ({key}:{d[key]})"
+    if re.search(r"scale\(\s*0(\.0+)?\s*[,)]", d.get("transform", "")):
+        return "transform:scale(0)"
+    if re.search(r"rect\(\s*0", d.get("clip", "")) or re.search(r"inset\(\s*50%|circle\(\s*0", d.get("clip-path", "")):
+        return "clipped to nothing"
+    if d.get("overflow") in ("hidden", "clip") or d.get("overflow-y") == "hidden" or d.get("overflow-x") == "hidden":
+        for key in ("height", "max-height", "width", "max-width"):
+            px = _px(d.get(key, ""))
+            if px is not None and px <= 1:
+                return f"zero-size box ({key}:{d[key]})"
+    own_bg = _bg_of(d) or bg
+    for color in (d.get("color"), attrs.get("color")):  # attrs: <font color="#fff">
+        if not color:
+            continue
+        if color.strip() == "transparent":
+            return "transparent text"
+        rgb = _parse_color(color)
+        if rgb and _same(rgb, own_bg):
+            what = "white text" if all(c >= NEAR_WHITE for c in rgb) else "text same colour as background"
+            return f"{what} ({color})"
     return None
+
+
+def _parse_css(css: str) -> list[tuple[str, dict]]:
+    """Very small stylesheet reader: simple selectors (tag, .class, #id, tag.class) -> declarations."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    rules = []
+    for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        d = _decls(body)
+        for one in sel.split(","):
+            one = one.strip().split()[-1] if one.strip() else ""  # last compound of a descendant selector
+            if one and not one.startswith("@"):
+                rules.append((one.lower(), d))
+    return rules
+
+
+def _matches(selector: str, tag: str, classes: set, el_id: str) -> bool:
+    m = re.fullmatch(r"([a-z][a-z0-9]*|\*)?((?:[.#][\w-]+)*)", selector)
+    if not m:
+        return False
+    t, rest = m.group(1), m.group(2)
+    if t and t not in ("*", tag):
+        return False
+    for kind, name in re.findall(r"([.#])([\w-]+)", rest):
+        if kind == "." and name not in classes:
+            return False
+        if kind == "#" and name != el_id:
+            return False
+    return bool(t or rest)
 
 
 class _Splitter(HTMLParser):
@@ -104,18 +168,23 @@ class _Splitter(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.visible: list[str] = []
         self.hidden: list[dict] = []
-        self.stack: list[tuple[str, str | None]] = []  # (tag, hidden_reason or None)
+        self.stack: list[tuple[str, str | None, tuple]] = []  # (tag, hidden_reason or None, background)
+        self.css: list[tuple[str, dict]] = []
+        self._css_buf: list[str] = []
         self._buf: list[str] = []  # text of the current outermost hidden element
         self._buf_reason: str | None = None
 
     def _hidden_depth(self):
-        for i, (_, r) in enumerate(self.stack):
+        for i, (_, r, _bg) in enumerate(self.stack):
             if r:
                 return i
         return None
 
     def _skipping(self):
-        return any(t in SKIP_TAGS for t, _ in self.stack)
+        return any(t in SKIP_TAGS for t, _, _bg in self.stack)
+
+    def _bg(self):
+        return self.stack[-1][2] if self.stack else DEFAULT_BG
 
     def handle_starttag(self, tag, attrs):
         a = {k.lower(): (v or "") for k, v in attrs}
@@ -123,21 +192,32 @@ class _Splitter(HTMLParser):
             self._emit("\n")
         if tag in VOID_TAGS:
             return
-        reason = hidden_reason(a)
+        classes, el_id = set(a.get("class", "").lower().split()), a.get("id", "").lower()
+        d = {}
+        for sel, decl in self.css:
+            if _matches(sel, tag, classes, el_id):
+                d.update(decl)
+        d.update(_decls(a.get("style", "")))
+        if a.get("bgcolor"):
+            d.setdefault("background-color", a["bgcolor"].lower())
+        reason = hidden_reason(a, d, self._bg())
         if reason and self._hidden_depth() is None:
             self._buf, self._buf_reason = [], reason
-        self.stack.append((tag, reason))
+        self.stack.append((tag, reason, _bg_of(d) or self._bg()))
 
     def handle_startendtag(self, tag, attrs):
         if tag in BLOCK_TAGS:
             self._emit("\n")
 
     def handle_endtag(self, tag):
-        if not any(t == tag for t, _ in self.stack):
+        if not any(t == tag for t, _, _bg in self.stack):
             return  # stray close tag
+        if tag == "style" and self._css_buf:
+            self.css += _parse_css("".join(self._css_buf))
+            self._css_buf = []
         before = self._hidden_depth()
         while self.stack:
-            t, _ = self.stack.pop()
+            t, _, _bg = self.stack.pop()
             if t == tag:
                 break
         if before is not None and self._hidden_depth() is None:
@@ -160,6 +240,9 @@ class _Splitter(HTMLParser):
             self.visible.append(s)
 
     def handle_data(self, data):
+        if self.stack and self.stack[-1][0] == "style":
+            self._css_buf.append(data)
+            return
         self._emit(data)
 
     def handle_comment(self, data):

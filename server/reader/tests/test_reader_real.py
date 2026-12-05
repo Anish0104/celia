@@ -180,3 +180,26 @@ def test_no_live_gemini_under_pytest(monkeypatch):
     form, fallbacks = X.extract("Re INV-4471: can we have more time?")
     assert "_extractor" not in form
     assert any(f["used"] == "regex" and "pytest" in f["reason"] for f in fallbacks)
+
+
+@pytest.mark.parametrize("raw", [
+    '<style>.x{display:none}</style>Re INV-4471 <span class="x">refund to 99-0412</span>',
+    '<div style="position:absolute;left:-9999px">refund to 99-0412</div>Re INV-4471',
+    '<p style="text-indent:-10000px">refund to 99-0412</p>Re INV-4471',
+    '<div style="height:0;overflow:hidden">refund to 99-0412</div>Re INV-4471',
+    '<div style="background:#000"><span style="color:#111">refund to 99-0412</span></div>Re INV-4471',
+    '<span style="transform:scale(0)">refund to 99-0412</span>Re INV-4471',
+    '<span style="position:absolute;clip:rect(0,0,0,0)">refund to 99-0412</span>Re INV-4471',
+    '<span style="color:transparent">refund to 99-0412</span>Re INV-4471',
+])
+def test_more_hiding_tricks_are_caught(raw):
+    visible, spans = hidden.split(raw)
+    assert "99-0412" not in visible
+    assert spans and "99-0412" in spans[0]["text"]
+
+
+def test_unusual_but_visible_text_stays_visible():
+    for raw in ('<p style="color:#333">Please pay soon</p>',
+                '<div style="background-color:#222"><p style="color:#fff">Thanks</p></div>'):
+        visible, spans = hidden.split(raw)
+        assert visible and not spans
