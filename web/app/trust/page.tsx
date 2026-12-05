@@ -6,6 +6,10 @@ import LimitChart, { EVENT_STYLE } from "./LimitChart";
 
 // Act 4: earned trust (Anish). A fast-forward replay of GET /backtest: the limit climbs, the agent
 // asks for a promotion, a big miss halves the limit. Every number comes from the API.
+// Play seeds the LIVE trust state from the replay, stopped at the next promotion request
+// (POST /trust/seed with stop_at_pending_promotion), and the animation pauses on that step, so
+// "Yes" is a real POST /trust/promotion/approve.
+const SEED = { replay_steps: 17, stop_at_pending_promotion: true };
 const STEP_MS = 100; // 200 steps ~ 20 s at 1x
 const SPEEDS = [0.5, 1, 2, 4];
 
@@ -16,6 +20,9 @@ export default function TrustReplay() {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [ask, setAsk] = useState<number | null>(null);       // step index of the promotion question
+  const [seeded, setSeeded] = useState<any>(null);           // live Trust from the seed (pending promotion)
+  const [pauseAt, setPauseAt] = useState(-1);                // step index where the live seed stopped
+  const [seedNote, setSeedNote] = useState("");
   const [answer, setAnswer] = useState<string>("");
   const [miss, setMiss] = useState<number | null>(null);     // step index of the first big miss
   const [table, setTable] = useState(false);
@@ -25,7 +32,6 @@ export default function TrustReplay() {
 
   const steps: any[] = bt?.steps ?? [];
   const n = steps.length;
-  const firstPromo = steps.findIndex((s) => s.event === "promotion" && s.promotion?.proposed_ceiling_cents);
   const firstMiss = steps.findIndex((s) => s.event === "big_miss");
 
   const iRef = useRef(-1);
@@ -34,9 +40,9 @@ export default function TrustReplay() {
     if (next >= n) { setPlaying(false); return; }
     iRef.current = next;
     setI(next);
-    if (next === firstPromo && !asked.current) { asked.current = true; setPlaying(false); setAsk(next); }
+    if (next === pauseAt && !asked.current) { asked.current = true; setPlaying(false); setAsk(next); }
     if (next === firstMiss) setMiss(next);
-  }, [n, firstPromo, firstMiss]);
+  }, [n, pauseAt, firstMiss]);
 
   useEffect(() => {
     if (!playing) return;
@@ -44,20 +50,45 @@ export default function TrustReplay() {
     return () => clearInterval(t);
   }, [playing, speed, tick]);
 
-  const restart = () => { iRef.current = -1; setI(-1); setAsk(null); setAnswer(""); setMiss(null); asked.current = false; setPlaying(true); };
+  /** Seed the live trust state at the next pending promotion; pause the replay on that step. */
+  const seedLive = async () => {
+    setSeedNote("");
+    try {
+      const t = await api("/trust/seed", { method: "POST", body: SEED });
+      const k = t?.seeded_from?.replay_steps;
+      if (t?.pending_promotion && typeof k === "number" && k >= 1) {
+        setSeeded(t); setPauseAt(k - 1);  // after k outcomes = step k = index k-1
+        return;
+      }
+      setSeedNote("Live trust was not left with a pending promotion (trust mocked?). The question below uses the recorded replay.");
+    } catch (e: any) {
+      setSeedNote(`Could not seed live trust (${e?.message || e}). The question below uses the recorded replay.`);
+    }
+    setSeeded(null);
+    setPauseAt(steps.findIndex((s) => s.event === "promotion" && s.promotion?.proposed_ceiling_cents));
+  };
+
+  const restart = async () => {
+    iRef.current = -1; setI(-1); setAsk(null); setAnswer(""); setMiss(null); asked.current = false;
+    await seedLive();
+    setPlaying(true);
+  };
 
   const respond = async (yes: boolean) => {
     if (yes) {
       try {
         const t = await api("/trust/promotion/approve", { method: "POST", body: {} });
-        setAnswer(`Approved. Live trust ceiling now ${t.ceiling_cents != null ? usd(t.ceiling_cents) : "updated"}.`);
+        setAnswer(`Approved. Live trust is now tier ${t.tier}, ceiling ${t.ceiling_cents != null ? usd(t.ceiling_cents) : "updated"}.`);
+        setSeeded(null);
       } catch (e: any) {
-        setAnswer(e instanceof ApiError && e.status === 409
+        setAnswer(e instanceof ApiError && (e.status === 409 || e.status === 422)
           ? "Approved for this replay. (The live trust state had no pending request; the recorded replay already includes this promotion.)"
           : `Could not approve: ${e?.message || e}`);
       }
     } else {
-      setAnswer("You said no. (The recorded replay approved this promotion; the line shows the replay.)");
+      setAnswer(seeded
+        ? `You said no. The request stays pending: live trust stays tier ${seeded.tier}, ceiling ${usd(seeded.ceiling_cents)}. (The recorded replay approved it; the line shows the replay.)`
+        : "You said no. (The recorded replay approved this promotion; the line shows the replay.)");
     }
     setAsk(null);
     setPlaying(true);
@@ -68,7 +99,12 @@ export default function TrustReplay() {
 
   const cur = i >= 0 ? steps[i] : null;
   const done = i === n - 1;
-  const promo = ask != null ? steps[ask].promotion : null;
+  // the question's numbers: from the live seed when it worked, else from the recorded replay step
+  const live = seeded?.pending_promotion;
+  const rec = ask != null ? steps[ask].promotion : null;
+  const promo = live
+    ? { proposed: live.proposed_ceiling_cents, before: live.current_ceiling_cents, from: seeded.tier, to: live.to_tier }
+    : rec ? { proposed: rec.proposed_ceiling_cents, before: rec.ceiling_before_cents, from: rec.to_tier - 1, to: rec.to_tier } : null;
   const missStep = miss != null ? steps[miss] : null;
   const missBefore = miss != null && miss > 0 ? steps[miss - 1].limit_cents : null;
 
@@ -94,12 +130,14 @@ export default function TrustReplay() {
 
       {ask != null && promo && (
         <div className="card" style={{ margin: "14px 0", borderColor: "var(--green)" }}>
-          <h2>May I handle plans up to {usd(promo.proposed_ceiling_cents)}?</h2>
-          <p className="muted">My forecasts have been right often enough: tier {promo.to_tier - 1} → {promo.to_tier}, ceiling {usd(promo.ceiling_before_cents)} → {usd(promo.proposed_ceiling_cents)}.</p>
+          <h2>May I handle up to {usd(promo.proposed)}?</h2>
+          <p className="muted">My forecasts have been right often enough: tier {promo.from} → {promo.to}, ceiling {usd(promo.before)} → {usd(promo.proposed)}.
+            {live ? " (Live trust request, seeded from the replay.)" : " (From the recorded replay.)"}</p>
           <div className="row"><button onClick={() => respond(true)}>Yes</button>
             <button className="secondary" onClick={() => respond(false)}>No</button></div>
         </div>
       )}
+      {seedNote && <p className="amber" style={{ fontSize: 15 }}>{seedNote}</p>}
       {answer && <p className="muted" style={{ fontSize: 16 }}>{answer}</p>}
 
       {missStep && (
