@@ -1,0 +1,16 @@
+{
+  "_note": "Illustrative Night Shift brief (replay on held-out data). GET /nightshift/{run_id}/brief is not built yet.",
+  "run_id": "run_demo",
+  "label": "replay on held-out data",
+  "n_invoices": 48,
+  "auto_approved": 41,
+  "sent_to_you": 5,
+  "scams_blocked": 2,
+  "limit_start_cents": 1937743,
+  "limit_end_cents": 2048509,
+  "top": [
+    {"intent_id": "int_demo_wo", "customer": "Acme Corp", "kind": "write_off", "amount_cents": 1600000, "why": "Write-offs always need you"},
+    {"intent_id": "int_demo_2", "customer": "Customer 0379", "kind": "payment_plan", "amount_cents": 2400000, "why": "Above Celia's limit"},
+    {"intent_id": "int_demo_3", "customer": "Customer 0465", "kind": "discount", "amount_cents": 2150000, "why": "Above Celia's limit"}
+  ]
+}

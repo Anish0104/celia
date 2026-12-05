@@ -1,0 +1,84 @@
+{
+  "screen": "inbox",
+  "_note": "MOCK_ASSISTANT canned answers (demo data). Matched by exact question or followup text.",
+  "qa": [
+    {
+      "question": "What needs me?",
+      "anchor": "row_int_demo_wo",
+      "answer": "One thing: Acme Corp asks to write off $16,000. Write-offs always need you.",
+      "citations": [
+        {
+          "source": "screen",
+          "ref_id": "int_demo_wo",
+          "label": "Acme Corp write-off"
+        }
+      ],
+      "followups": [
+        "Why is Acme here?",
+        "What did Celia handle alone?"
+      ]
+    },
+    {
+      "question": "What did Celia handle alone?",
+      "anchor": "row_int_demo_auto",
+      "answer": "A $1,250 payment plan for Customer 0187, which was within her limit of $19,377.",
+      "citations": [
+        {
+          "source": "screen",
+          "ref_id": "int_demo_auto",
+          "label": "Auto-approved plan"
+        },
+        {
+          "source": "trust",
+          "ref_id": "current",
+          "label": "Current limit"
+        }
+      ],
+      "followups": [
+        "What needs me?"
+      ]
+    },
+    {
+      "question": "Why is Acme here?",
+      "anchor": "row_int_demo_wo",
+      "answer": "On the call, Acme said $48,000 was mailed, but the check shows $32,000. The write-off of the other $16,000 needs your signature.",
+      "citations": [
+        {
+          "source": "reader",
+          "ref_id": "call_demo:INV-4471",
+          "label": "Reconcile"
+        },
+        {
+          "source": "screen",
+          "ref_id": "int_demo_wo",
+          "label": "Acme Corp write-off"
+        }
+      ],
+      "followups": [
+        "What needs me?",
+        "What did Celia handle alone?"
+      ]
+    }
+  ],
+  "default": {
+    "anchor": "limit_strip",
+    "answer": "Celia can act alone up to $19,377. One item needs you: Acme Corp's $16,000 write-off.",
+    "citations": [
+      {
+        "source": "trust",
+        "ref_id": "current",
+        "label": "Current limit"
+      },
+      {
+        "source": "screen",
+        "ref_id": "int_demo_wo",
+        "label": "Acme Corp write-off"
+      }
+    ],
+    "followups": [
+      "What needs me?",
+      "What did Celia handle alone?",
+      "Why is Acme here?"
+    ]
+  }
+}

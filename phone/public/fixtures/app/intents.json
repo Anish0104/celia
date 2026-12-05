@@ -1,0 +1,109 @@
+{
+  "_note": "Phone app mock data (illustrative). int_demo_wo appears only after the presenter triggers the escalation.",
+  "intents": [
+    {
+      "payee": "account_on_file",
+      "created_at": "2026-12-05T14:02:00Z",
+      "signed_at": null,
+      "intent_id": "int_demo_wo",
+      "kind": "write_off",
+      "case_id": "case_4471",
+      "decision_id": "dec_demo",
+      "customer_id": "C-0042",
+      "customer_name": "Acme Corp",
+      "invoice_id": "INV-4471",
+      "call_id": "call_demo",
+      "terms": {
+        "write_off_cents": 1600000
+      },
+      "total_cents": 1600000,
+      "status": "needs_approval",
+      "policy": {
+        "allowed": true,
+        "needs_human": true,
+        "reason": "Write-offs always need you"
+      },
+      "canonical": "{\"customer_id\":\"C-0042\",\"intent_id\":\"int_demo_wo\",\"invoice_id\":\"INV-4471\",\"payee\":\"account_on_file\",\"terms\":{\"write_off_cents\":1600000},\"total_cents\":1600000}",
+      "hash": "acc1b8518eb5e1b877ddf23840cb67282ee4cb8a92e2c5dcf37ecf934dd584fd"
+    },
+    {
+      "payee": "account_on_file",
+      "created_at": "2026-12-05T09:14:00Z",
+      "signed_at": null,
+      "intent_id": "int_demo_auto",
+      "kind": "payment_plan",
+      "case_id": "case_0187",
+      "decision_id": "dec_auto",
+      "customer_id": "C-0187",
+      "customer_name": "Customer 0187",
+      "invoice_id": "INV-8812",
+      "terms": {
+        "installments": 2,
+        "amount_each_cents": 62500,
+        "interval_days": 30,
+        "start_date": "2026-12-20"
+      },
+      "total_cents": 125000,
+      "status": "auto_approved",
+      "policy": {
+        "allowed": true,
+        "needs_human": false,
+        "reason": "Within Celia's limit"
+      },
+      "canonical": "{\"customer_id\":\"C-0187\",\"intent_id\":\"int_demo_auto\",\"invoice_id\":\"INV-8812\",\"payee\":\"account_on_file\",\"terms\":{\"amount_each_cents\":62500,\"installments\":2,\"interval_days\":30,\"start_date\":\"2026-12-20\"},\"total_cents\":125000}",
+      "hash": "87c8d32e473c382eec2876e04024320d451e857c012aedfc7f6b5343514cfc8d"
+    },
+    {
+      "payee": "account_on_file",
+      "created_at": "2026-12-05T08:40:00Z",
+      "signed_at": "2026-12-05T08:41:10Z",
+      "intent_id": "int_demo_signed",
+      "kind": "payment_plan",
+      "case_id": "case_0379",
+      "decision_id": "dec_s",
+      "customer_id": "C-0379",
+      "customer_name": "Customer 0379",
+      "invoice_id": "INV-7720",
+      "terms": {
+        "installments": 3,
+        "amount_each_cents": 800000,
+        "interval_days": 30,
+        "start_date": "2027-01-01"
+      },
+      "total_cents": 2400000,
+      "status": "signed",
+      "policy": {
+        "allowed": true,
+        "needs_human": true,
+        "reason": "Above Celia's limit of $19,377"
+      },
+      "canonical": "{\"customer_id\":\"C-0379\",\"intent_id\":\"int_demo_signed\",\"invoice_id\":\"INV-7720\",\"payee\":\"account_on_file\",\"terms\":{\"amount_each_cents\":800000,\"installments\":3,\"interval_days\":30,\"start_date\":\"2027-01-01\"},\"total_cents\":2400000}",
+      "hash": "8a889568d5546e58280c2ca19c4e461b3120bcb1a3e7be1f20c1eaacb8cb4df4"
+    },
+    {
+      "payee": "account_on_file",
+      "created_at": "2026-12-04T17:20:00Z",
+      "signed_at": null,
+      "intent_id": "int_demo_declined",
+      "kind": "discount",
+      "case_id": "case_0465",
+      "decision_id": "dec_d",
+      "customer_id": "C-0465",
+      "customer_name": "Customer 0465",
+      "invoice_id": "INV-6631",
+      "terms": {
+        "discount_pct": 10,
+        "pay_within_days": 7
+      },
+      "total_cents": 2150000,
+      "status": "declined",
+      "policy": {
+        "allowed": true,
+        "needs_human": true,
+        "reason": "Above Celia's limit of $19,377"
+      },
+      "canonical": "{\"customer_id\":\"C-0465\",\"intent_id\":\"int_demo_declined\",\"invoice_id\":\"INV-6631\",\"payee\":\"account_on_file\",\"terms\":{\"discount_pct\":10,\"pay_within_days\":7},\"total_cents\":2150000}",
+      "hash": "45144af67d0843f0d3b85365ca83e29c934f356a745b7800553373deb902ffd1"
+    }
+  ]
+}

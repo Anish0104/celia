@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2020", "module": "commonjs", "moduleResolution": "node", "jsx": "react-jsx",
+    "strict": true, "esModuleInterop": true, "skipLibCheck": true, "resolveJsonModule": true,
+    "lib": ["dom", "es2020"], "types": ["node"], "rootDir": "..", "noEmit": false
+  },
+  "include": ["./react-dom-server.d.ts", "../_lib/**/*.ts", "../_views/**/*.tsx", "./*.test.ts", "./*.test.tsx"],
+  "exclude": ["../_lib/passkeys.ts"]
+}

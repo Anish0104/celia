@@ -1,0 +1,11 @@
+{
+  "decision_id": "dec_demo",
+  "case_id": "case_4471",
+  "winner_id": "idea_decline_wo",
+  "abstain": false,
+  "recommendation": "Decline the write-off. Ask Acme for the remaining $16,000 by 2026-12-15, after the $32,000 check clears.",
+  "key_question": {
+    "text": "Will Acme's $32,000 check clear on 2026-12-20?",
+    "assumption": "check_clears"
+  }
+}

@@ -1,0 +1,93 @@
+/* Celia phone app: plain on purpose. White, black, one accent (--celia). Swap styling here later. */
+.celia-app {
+  --celia: #C6FF3D; --ink: #000; --soft: #666; --line: #e5e5e5; --bad: #b00020; --ok: #0a7a2f;
+  position: fixed; inset: 0; z-index: 1000; background: #fff; color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 16px; line-height: 1.45;
+}
+.celia-app .frame { position: relative; max-width: 430px; height: 100%; margin: 0 auto; overflow-y: auto; padding: 64px 16px 48px; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+.celia-app h1 { font-size: 24px; margin: 8px 0 12px; }
+.celia-app h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--soft); margin: 18px 0 6px; }
+.celia-app a { color: var(--ink); }
+.celia-app button, .celia-app .button { font: inherit; padding: 12px 14px; border: 1px solid var(--ink); background: #fff; color: var(--ink); border-radius: 10px; cursor: pointer; text-align: center; text-decoration: none; display: inline-block; }
+.celia-app button.primary, .celia-app .button.primary { background: var(--ink); color: #fff; }
+.celia-app button.ghost { border-color: var(--line); }
+.celia-app button.small { padding: 4px 8px; font-size: 13px; }
+.celia-app button:disabled { opacity: .5; }
+.celia-app input, .celia-app textarea { font: inherit; width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.celia-app .muted, .celia-app .fine { color: var(--soft); }
+.celia-app .fine { font-size: 12px; margin-top: 24px; }
+.celia-app .red { color: var(--bad); }
+.celia-app .big { font-size: 44px; font-weight: 700; line-height: 1.1; }
+.celia-app .sentence { font-size: 20px; margin: 6px 0; }
+.celia-app .strip { background: var(--celia); padding: 8px 12px; border-radius: 8px; font-size: 14px; }
+.celia-app .empty { color: var(--soft); padding: 24px 0; }
+.celia-app .list { list-style: none; padding: 0; margin: 0; }
+.celia-app .list li { border-bottom: 1px solid var(--line); }
+.celia-app .list.plain li { padding: 10px 0; }
+.celia-app .row { display: flex; justify-content: space-between; gap: 8px; padding: 12px 0; text-decoration: none; }
+.celia-app .row-main, .celia-app .row-side { display: flex; flex-direction: column; }
+.celia-app .row-side { align-items: flex-end; }
+.celia-app .tag { font-size: 12px; color: var(--soft); }
+.celia-app .tag-you { color: var(--ink); font-weight: 700; }
+.celia-app .chips { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.celia-app .chip { border: 1px solid var(--line); border-left: 4px solid var(--ink); border-radius: 8px; padding: 8px 10px; display: grid; gap: 4px; }
+.celia-app .chip-info { border-left-color: var(--celia); }
+.celia-app .vs { display: grid; gap: 2px; font-size: 14px; }
+.celia-app .k { font-family: ui-monospace, monospace; font-size: 11px; text-transform: uppercase; color: var(--soft); margin-right: 6px; }
+.celia-app .kq { font-weight: 600; }
+.celia-app .buttons { display: grid; gap: 8px; margin-top: 20px; }
+.celia-app .result { margin-top: 20px; padding: 12px; border-radius: 10px; border: 2px solid var(--ok); }
+.celia-app .result.bad { border-color: var(--bad); }
+.celia-app .side { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.celia-app .side > div { display: grid; border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: 20px; }
+.celia-app .promo { border: 1px solid var(--ink); border-radius: 10px; padding: 12px; }
+.celia-app .sandbox { position: fixed; right: 8px; bottom: 8px; font: 11px ui-monospace, monospace; text-transform: uppercase; background: #fff; border: 1px solid var(--line); padding: 2px 6px; border-radius: 4px; z-index: 5; }
+/* live alert */
+.celia-app .alert { position: fixed; inset: 0; background: rgba(255,255,255,.97); z-index: 20; display: grid; place-content: center; gap: 12px; text-align: center; padding: 24px; border-top: 8px solid var(--celia); }
+/* capsule */
+.celia-app .capsule-bar { position: sticky; top: -52px; z-index: 10; display: flex; justify-content: center; margin: -52px 0 12px; }
+.celia-app .capsule { border-radius: 999px; padding: 8px 14px; font-size: 14px; background: #fff; touch-action: none; user-select: none; }
+.celia-app .capsule .dot { color: var(--celia); -webkit-text-stroke: .5px #000; }
+.celia-app .capsule.needs { background: var(--celia); animation: celia-pulse 1s infinite alternate; }
+@keyframes celia-pulse { from { box-shadow: 0 0 0 0 var(--celia); } to { box-shadow: 0 0 0 8px rgba(198,255,61,0); } }
+.celia-app .sweep { position: fixed; left: 0; right: 0; top: 0; height: 2px; background: var(--celia); z-index: 15; transition: transform 700ms linear; pointer-events: none; }
+.celia-app .panel { position: sticky; top: 0; z-index: 9; background: #fff; border: 1px solid var(--ink); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+.celia-app .seen { list-style: none; padding: 0; margin: 0 0 8px; font-size: 13px; display: grid; gap: 4px; max-height: 30vh; overflow-y: auto; }
+.celia-app .src { font: 10px ui-monospace, monospace; border: 1px solid var(--line); padding: 0 4px; }
+.celia-app .from { font-size: 10px; color: var(--bad); margin-left: 4px; }
+.celia-app .askrow { display: flex; gap: 6px; }
+.celia-app .askrow button { padding: 8px 12px; }
+.celia-app .qchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.celia-app .qchips button { padding: 6px 10px; font-size: 13px; border-radius: 999px; }
+/* margin notes */
+.celia-app .note-wrap.anchored { position: absolute; left: 16px; right: 16px; z-index: 8; }
+.celia-app .note-wrap.under-capsule { margin-bottom: 12px; }
+.celia-app .note-line { position: absolute; left: 24px; width: 1px; background: var(--ink); }
+.celia-app .note { background: #fff; border: 1px solid var(--ink); border-left: 4px solid var(--celia); border-radius: 8px; padding: 8px 10px; font-size: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+.celia-app .note.refused { border-left-color: var(--bad); }
+.celia-app .note .nq { color: var(--soft); margin: 0 0 4px; font-size: 12px; }
+.celia-app .note p { margin: 0 0 6px; }
+.celia-app .cites { display: flex; flex-wrap: wrap; gap: 4px; }
+.celia-app .cite { font: 10px ui-monospace, monospace; padding: 2px 6px; border-radius: 4px; border-color: var(--line); }
+.celia-app .notes-count { position: sticky; top: 0; z-index: 9; }
+.celia-app .outline { outline: 2px solid var(--celia); outline-offset: 3px; }
+.celia-app .pulse { animation: celia-pulse .45s 4 alternate; outline: 2px solid var(--celia); }
+.celia-app .control { display: grid; gap: 8px; }
+/* phone mirror (website) */
+.phone-mirror { width: 390px; max-width: 100%; height: 760px; border: 10px solid #000; border-radius: 40px; overflow: hidden; position: relative; background: #fff; }
+.phone-mirror .celia-app { position: absolute; }
+
+/* ---------- verify */
+.celia-hero { display: flex; justify-content: center; padding-top: 12px; }
+.block { display: block; }
+.checks { list-style: none; padding: 0; margin: 12px 0 20px; display: grid; gap: 8px; }
+.check { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; border: 1px solid; }
+.check .mark { font-weight: 700; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; flex: none; font-size: 13px; }
+.check.ok { border-color: #b7e3c5; background: #effaf2; }
+.check.ok .mark { background: #1f9d55; }
+.check.bad { border-color: #f3b8b8; background: #fdf0f0; }
+.check.bad .mark { background: #d64545; }
+.steps { list-style: none; padding: 0; margin: 0; border-left: 2px solid #e6e6e6; }
+.steps li { position: relative; padding: 0 0 16px 16px; }
+.steps li::before { content: ""; position: absolute; left: -6px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: #111; }
+.steps .flag { color: #b54708; }

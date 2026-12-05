@@ -1,0 +1,41 @@
+{
+  "limit_cents": 1937743,
+  "ceiling_cents": 3250000,
+  "tier": 2,
+  "halvings": 0,
+  "lower_bound": 0.71,
+  "pending_promotion": {
+    "to_tier": 3,
+    "current_ceiling_cents": 3250000,
+    "proposed_ceiling_cents": 4000000,
+    "threshold": 0.8
+  },
+  "history": [
+    {
+      "t": "step 11",
+      "limit_cents": 1937743,
+      "event": "outcome"
+    },
+    {
+      "t": "step 18",
+      "limit_cents": 2500000,
+      "event": "promotion"
+    },
+    {
+      "t": "step 38",
+      "limit_cents": 3250000,
+      "event": "promotion"
+    },
+    {
+      "t": "step 61",
+      "limit_cents": 1625000,
+      "event": "big_miss"
+    }
+  ],
+  "calibration": {
+    "brier": 0.1177,
+    "baseline_brier": 0.2082,
+    "coverage": 0.8124,
+    "label": "replay on held-out data"
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "screen": "customer",
+  "_note": "MOCK_ASSISTANT canned answers (demo data). Matched by exact question or followup text.",
+  "qa": [
+    {
+      "question": "Will Acme keep its promise?",
+      "anchor": "promise_open",
+      "answer": "Celia estimates a 38% chance that Acme pays $16,000 by 2026-12-15, from its payment history.",
+      "citations": [
+        {
+          "source": "promises",
+          "ref_id": "C-0042",
+          "label": "Open promise"
+        }
+      ],
+      "followups": [
+        "What promises did Acme break?",
+        "Why is the score low?"
+      ]
+    },
+    {
+      "question": "What promises did Acme break?",
+      "anchor": "promise_broken",
+      "answer": "Acme promised $20,000 by 2026-10-15 and paid it 7 days late.",
+      "citations": [
+        {
+          "source": "promises",
+          "ref_id": "C-0042",
+          "label": "Broken promise"
+        }
+      ],
+      "followups": [
+        "Will Acme keep its promise?",
+        "Why is the score low?"
+      ]
+    },
+    {
+      "question": "Why is the score low?",
+      "anchor": "promise_score",
+      "answer": "Acme kept 1 of 2 past promises, and the open one is due soon after a short-paid check.",
+      "citations": [
+        {
+          "source": "promises",
+          "ref_id": "C-0042",
+          "label": "Promise score"
+        }
+      ],
+      "followups": [
+        "Will Acme keep its promise?"
+      ]
+    }
+  ],
+  "default": {
+    "anchor": "promise_score",
+    "answer": "Acme kept 1 of 2 past promises. One promise of $16,000 by 2026-12-15 is open.",
+    "citations": [
+      {
+        "source": "promises",
+        "ref_id": "C-0042",
+        "label": "Promise history"
+      }
+    ],
+    "followups": [
+      "Will Acme keep its promise?",
+      "What promises did Acme break?",
+      "Why is the score low?"
+    ]
+  }
+}
