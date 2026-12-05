@@ -90,3 +90,33 @@ def test_state_persists_across_reload(tmp_path):
     api.record_outcome(0.9, True, 2_000_000, "case_x")
     assert (tmp_path / "trust_state.json").exists()
     assert api.current()["n_outcomes"] == 1
+
+
+def test_seed_stop_at_pending_promotion_then_real_approve():
+    from server.backtest.model import DATA
+    if not (DATA / "ar_test.csv").exists() and not (DATA / "backtest.json").exists():
+        pytest.skip("no replay available")
+    t = client.post("/trust/seed", json={"replay_steps": 17, "stop_at_pending_promotion": True}).json()
+    C.Trust.model_validate(t)
+    p = t["pending_promotion"]
+    assert p and p["to_tier"] == t["tier"] + 1
+    assert p["proposed_ceiling_cents"] > t["ceiling_cents"]
+    assert t["seeded_from"]["stopped_at_pending_promotion"] is True
+    assert t["seeded_from"]["replay_steps"] >= 17
+    assert t["history"][-1]["event"] == "promotion_requested"
+
+    r = client.post("/trust/promotion/approve", json={})
+    assert r.status_code == 200
+    after = r.json()
+    assert after["tier"] == t["tier"] + 1
+    assert after["ceiling_cents"] == p["proposed_ceiling_cents"]
+    assert after["limit_cents"] >= t["limit_cents"]
+    # nothing left to approve
+    assert client.post("/trust/promotion/approve", json={}).status_code == 409
+
+
+def test_seed_stop_without_later_promotion_is_422():
+    from server.backtest.model import DATA
+    if not (DATA / "backtest.json").exists():
+        pytest.skip("no replay available")
+    assert client.post("/trust/seed", json={"replay_steps": 199, "stop_at_pending_promotion": True}).status_code == 422

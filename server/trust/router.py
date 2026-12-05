@@ -23,12 +23,13 @@ def approve():
 
 class SeedIn(BaseModel):
     replay_steps: int = Field(ge=0)
+    stop_at_pending_promotion: bool = False  # replay to the next promotion and leave it pending
 
 
 @router.post("/trust/seed")
 def seed(body: SeedIn):
     try:
-        return mock_or("trust", "trust", api.seed, body.replay_steps)
+        return mock_or("trust", "trust", api.seed, body.replay_steps, body.stop_at_pending_promotion)
     except (ValueError, FileNotFoundError) as e:
         return JSONResponse(status_code=422, content={"error": str(e)})
 

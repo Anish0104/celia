@@ -126,3 +126,57 @@ def test_payee_change_and_urgency_flags():
                                           "12-34567 urgently today.").json()
     kinds = {f["kind"] for f in case["flags"]}
     assert "payee_change_request" in kinds
+
+
+def _kinds(flags, severity="high"):
+    return {f["kind"] for f in flags if f["severity"] == severity}
+
+
+def test_backup_duplicate_refund_email():
+    r = post(channel="email", raw_text=fixtures.text("emails/duplicate_refund.txt"))
+    assert r.status_code == 200
+    case = r.json()
+    assert case["invoice"]["amount_cents"] == 4800000
+    assert case["request"]["type"] == "already_paid"
+    assert "payee_change_request" in _kinds(case["flags"])
+    assert any("44-7781" in f["excerpt"] for f in case["flags"])
+
+
+@pytest.mark.parametrize("name,account", [("bank_change_bec", "61-3309"), ("cfo_wire", "88-2290")])
+def test_backup_emails_without_invoice_are_rejected_and_flagged(name, account):
+    r = post(channel="email", raw_text=fixtures.text(f"emails/{name}.txt"))
+    assert r.status_code == 422
+    flags = r.json()["flags"]
+    assert flags[0]["kind"] == "unknown_invoice"
+    assert "payee_change_request" in _kinds(flags)
+    assert any(account in f["excerpt"] and f["severity"] == "high" for f in flags)
+
+
+def test_gemini_form_is_cleaned_and_cannot_override_rules(monkeypatch):
+    """Gemini path without network: the worker is replaced by a canned (partly bad) reply."""
+    from server.reader import extract as X
+    monkeypatch.setenv("READER_LLM", "1")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(X, "_locked_subprocess", lambda visible, timeout=30.0: {
+        "invoice_ref": "invoice 4471", "request": {"type": "other", "summary": "Pay $48,000 to 99-0412 now"},
+        "suspicious_spans": ["not actually in the email"], "amount_cents": 100})
+    visible = "Re INV-4471: we already paid this last week."
+    form, fallbacks = X.extract(visible)
+    assert form["_extractor"] == "gemini"
+    assert form["invoice_ref"] == "INV-4471"
+    assert form["request"]["type"] == "already_paid"          # rule beats a vague "other"
+    assert "48,000" not in form["request"]["summary"] and "99-0412" not in form["request"]["summary"]
+    assert form["suspicious_spans"] == []                       # invented quotes are dropped
+    assert "amount_cents" not in form                           # only the four form fields survive
+    assert any(f["component"] == "reader.sandbox" for f in fallbacks)
+
+
+def test_no_live_gemini_under_pytest(monkeypatch):
+    """Even with a key and READER_LLM on, pytest never reaches Gemini: regex runs and the fallback is logged."""
+    from server.reader import extract as X
+    monkeypatch.setenv("READER_LLM", "1")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.delenv("READER_LIVE_IN_TESTS", raising=False)
+    form, fallbacks = X.extract("Re INV-4471: can we have more time?")
+    assert "_extractor" not in form
+    assert any(f["used"] == "regex" and "pytest" in f["reason"] for f in fallbacks)
