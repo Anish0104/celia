@@ -112,3 +112,23 @@ def test_routes(real):
 def test_watcher_not_started_when_mocked(monkeypatch):
     monkeypatch.setenv("MOCK_DECISION", "1")
     assert rerun.start() is False
+
+
+def test_demo_reset_restores_act1(real):
+    """After the on-stage news, the reset brings the next run back to the 3-month plan."""
+    from fastapi.testclient import TestClient
+    from server.ledger import api as ledger
+    from server.main import app
+    c = TestClient(app)
+    c.post("/decide", json={"case_id": "case_4471"})
+    c.post("/ledger/news", json={})
+    ledger.insert_news({"customer_id": "C-0042", "title": "Real headline, kept", "url": "https://x", "source": "you.com"})
+    assert c.post("/decide", json={"case_id": "case_4471"}).json()["abstain"] is True
+    n_events = len(ledger.store().events())
+    ledger.tamper(2, "payload", {"x": 1})
+    r = c.post("/demo/navneet/reset").json()
+    assert r["illustrative_news_removed"] == 1 and r["cleared"]["open_cases"] == 1 and r["ledger_restored"] == [2]
+    assert [d["title"] for d in ledger.store().news()] == ["Real headline, kept"]
+    assert len(ledger.store().events()) >= n_events and ledger.verify()["ok"]
+    assert c.post("/decide", json={"case_id": "case_4471"}).json()["winner_id"] == "idea_plan3"
+    assert c.get("/decisions/latest", params={"customer_id": "C-0042"}).status_code == 200

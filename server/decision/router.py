@@ -47,6 +47,16 @@ def rerun_status():
     return rerun.STATUS
 
 
+@router.post("/demo/navneet/reset")
+def demo_reset():
+    """Demo: remove the illustrative news, forget open cases and seen news, undo any ledger tamper,
+    so Act 1 starts from the 3-month plan again. Real news and the hash chain are kept."""
+    from server.ledger import api as ledger
+    out = ledger.demo_reset(clear=(api.OPEN_CASES,))
+    rerun.reset()
+    return out
+
+
 @router.get("/decisions/{decision_id}")
 def get_decision(decision_id: str):
     d = api.get_decision(decision_id)

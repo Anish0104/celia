@@ -123,6 +123,13 @@ def start() -> bool:
     return True
 
 
+def reset() -> None:
+    """Forget which news was seen (demo reset)."""
+    with _lock:
+        _seen.clear()
+    STATUS["reruns"], STATUS["last"] = 0, None
+
+
 def stop() -> None:
     _stop.set()
     STATUS["running"] = False

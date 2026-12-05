@@ -207,6 +207,18 @@ def watch_news(callback, stop: threading.Event, poll_seconds: float = 1.0) -> st
     return "polling"
 
 
+def demo_reset(clear: tuple[str, ...] = ()) -> dict:
+    """DEMO ONLY: remove illustrative news, clear the given document collections, undo tamper.
+    The hash chain itself is never deleted (tamper-evident ledger)."""
+    if mocked("ledger"):
+        return {"ok": True, "mock": True}
+    s = store()
+    out = {"ok": True, "illustrative_news_removed": s.delete_news("illustrative"),
+           "cleared": {c: s.clear_docs(c) for c in clear}}
+    out["ledger_restored"] = repair()["restored"] if _tamper_backup else []
+    return out
+
+
 # ---------- checkpoints
 
 def checkpoint() -> Optional[dict]:

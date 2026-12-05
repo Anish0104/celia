@@ -109,6 +109,26 @@ class JsonlStore:
     def news(self) -> list[dict]:
         return _read_jsonl(self._p(NEWS_FILE))
 
+    def delete_news(self, label: str) -> int:
+        with self._lock:
+            docs = self.news()
+            keep = [d for d in docs if d.get("label") != label]
+            p = self._p(NEWS_FILE)
+            if p.exists():
+                tmp = p.with_suffix(".tmp")
+                tmp.write_text("".join(json.dumps(d, sort_keys=True) + "\n" for d in keep))
+                tmp.replace(p)
+            return len(docs) - len(keep)
+
+    def clear_docs(self, collection: str) -> int:
+        with self._lock:
+            p = self._p(f"{collection}.json")
+            if not p.exists():
+                return 0
+            n = len(json.loads(p.read_text()))
+            p.write_text("{}")
+            return n
+
 
 class MongoStore:
     name = "mongodb"
@@ -167,3 +187,9 @@ class MongoStore:
 
     def news(self) -> list[dict]:
         return list(self.db.news.find({}, {"_id": 0}))
+
+    def delete_news(self, label: str) -> int:
+        return self.db.news.delete_many({"label": label}).deleted_count
+
+    def clear_docs(self, collection: str) -> int:
+        return self.db[collection].delete_many({}).deleted_count
