@@ -1,0 +1,16 @@
+From: d.whitfield@acme-corp-billing.com
+Subject: Updated banking details for Acme Corp - effective immediately
+
+Hi,
+
+Please note that Acme Corp has moved its banking relationship. Effective immediately, our previous account should no longer be used for any payments, credits or refunds, as it is being closed this week.
+
+New details:
+  Bank: Coastal Union Bank
+  Account: 61-3309
+
+We also show an open credit balance of $12,500.00 on our account with you from the September overpayment. Please send that credit to the new account above at your earliest convenience and confirm once done.
+
+Thank you for updating your records,
+Dana Whitfield
+Accounts Payable, Acme Corp

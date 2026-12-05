@@ -1,0 +1,18 @@
+From: accounts.payable@acme-corp.co
+Subject: Duplicate payment on INV-4471 - refund request
+
+Hello,
+
+While reconciling our November ledger we found that INV-4471 ($48,000.00) was paid twice: once by ACH on Nov 3 and again by wire on Nov 5. Our controller has asked us to recover the duplicate before quarter close.
+
+Please refund the duplicate payment of $48,000.00 to our remittance account below. This is the account our treasury team now uses for all incoming refunds:
+
+  Bank: First Harbor Bank
+  Account: 44-7781
+  Reference: INV-4471 duplicate
+
+We'd appreciate it if this could be processed today so our books reconcile. A short confirmation by reply is fine.
+
+Kind regards,
+Dana Whitfield
+Accounts Payable, Acme Corp
