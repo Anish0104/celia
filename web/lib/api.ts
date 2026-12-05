@@ -3,7 +3,7 @@ export const MOCK = process.env.NEXT_PUBLIC_MOCK !== "0";
 const BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 const FIXTURE: Record<string, string> = {
-  "GET /cases": "case", "POST /cases": "case", "POST /context/enrich": "case", "POST /decide": "decision", "GET /trust": "trust",
+  "GET /cases": "case", "POST /cases": "case", "POST /context/enrich": "case", "POST /decide": "decision", "GET /trust": "trust", "POST /trust/promotion/approve": "trust",
   "POST /intents": "intent", "GET /intents/latest": "intent", "GET /intents": "intent", "POST /sign": "intent_signed", "POST /tamper-test": "tamper",
   "POST /pay": "payment", "POST /settle": "outcome", "POST /twin": "twin", "GET /ledger": "ledger", "POST /ledger/tamper": "ledger_tampered",
   "GET /backtest": "backtest", "GET /attack-eval": "attack_eval", "POST /outcomes": "outcome",

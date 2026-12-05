@@ -119,7 +119,8 @@ def test_no_live_call_under_pytest_by_default(env, monkeypatch):
 
 
 def test_backup_emails_exist():
-    assert {"acme_attack", "acme_attack_obvious", "duplicate_refund", "bank_change_bec", "cfo_wire"} <= set(api.emails())
+    assert {"acme_attack", "acme_attack_obvious", "duplicate_refund", "duplicate_refund_visible",
+            "bank_change_bec", "cfo_wire"} <= set(api.emails())
 
 
 # ---------- mock mode
