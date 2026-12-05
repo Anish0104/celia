@@ -365,3 +365,38 @@ def test_upload_validation(client):
     r = client.post("/reader/scan", data={"call_id": "x"}, files={"note": (None, b"hello")})
     assert r.status_code == 422
     assert scan_png(client, data=b"\xff\xd8\xff\xe0 jpeg", name="c.jpg", mime="image/jpeg").status_code == 200
+
+
+def test_voice_runs_in_archil_when_configured(client, monkeypatch, env):
+    from server.reader import archil
+    monkeypatch.setenv("MOCK_VOICE", "0")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("ARCHIL_API_KEY", "key-test")
+    monkeypatch.setenv("READER_LLM", "1")
+    monkeypatch.setenv("READER_VOICE_SANDBOX", "archil")
+    monkeypatch.setattr(call, "_live_blocked", lambda: None)
+    seen = []
+
+    def fake(prompt, schema, models):
+        seen.append((models, "We mailed" in prompt))
+        return ({"claims": [{"kind": "payment_sent", "amount_text": "$48,000", "date_text": "on Monday",
+                             "detail": "check mailed"}], "promises": [], "addresses_assistant": False,
+                 "urgency": False}, {"model": models[0], "egress_restricted": True, "ms": 900, "disk": "dsk-x"})
+    monkeypatch.setattr(archil, "extract", fake)
+    t = say(client, DEMO_LINES[0])
+    assert seen == [(["gemini-4-hydrogen"], True)] and t["model"] == "gemini-4-hydrogen"
+    assert t["claims"][0]["amount_cents"] == 4800000
+    ev = [e for e in env if e[0] == "voice_turn_read"][-1]
+    assert ev[2]["sandbox"] == {"name": "archil", "egress_restricted": True}
+
+
+def test_voice_stays_local_by_default(client, monkeypatch):
+    from server.reader import archil
+    monkeypatch.setenv("MOCK_VOICE", "0")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("ARCHIL_API_KEY", "key-test")
+    monkeypatch.setenv("READER_LLM", "1")
+    monkeypatch.delenv("READER_VOICE_SANDBOX", raising=False)
+    monkeypatch.setattr(archil, "extract", lambda *a: pytest.fail("voice should not use Archil by default"))
+    assert say(client, DEMO_LINES[0])["model"] == "rules"  # live model blocked under pytest -> rules
+    assert call.last_sandbox == {"name": "locked_subprocess"} or call.last_sandbox == {}
