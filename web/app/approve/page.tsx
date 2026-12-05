@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
-import IntentApproval from "../IntentApproval";
-import Celia from "../../_components/Celia";
+import IntentApproval from "./IntentApproval";
+import Celia from "../_components/Celia";
 import { useTrustTier } from "@/lib/useTrustTier";
 
-// Phone approval for whatever intent is newest and still pending (Anish).
+// /approve: the phone approval page for whatever intent is newest and still pending.
 // Polls GET /intents/latest every 2 s (fixture intent.json in mock mode), so the phone can sit on
 // one URL during the demo.
 const POLL_MS = 2000;
@@ -45,10 +45,10 @@ export default function ApproveLatest() {
   if (!intent)
     return (
       <div className="phone">
-        <div className="card" style={{ textAlign: "center" }}>
-          <div style={{ display: "grid", placeItems: "center" }}><Celia mood="sleepy" tier={tier} size={150} /></div>
-          <h2 style={{ marginBottom: 4 }}>Nothing to approve</h2>
-          <p className="muted" style={{ marginTop: 0 }}>I&apos;ll ask you here when something is over my limit. Checking every 2 seconds.</p>
+        <div style={{ textAlign: "center", paddingTop: 40 }}>
+          <div style={{ display: "grid", placeItems: "center" }}><Celia mood="sleepy" tier={tier} size={180} /></div>
+          <h1 style={{ fontSize: 34, margin: "18px 0 8px" }}>Nothing to approve</h1>
+          <p className="muted" style={{ marginTop: 0 }}>I&apos;ll ask you here when something is over my limit.</p>
           {error && <p className="red">{error}</p>}
         </div>
       </div>

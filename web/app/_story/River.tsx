@@ -4,8 +4,12 @@ import { usd } from "@/lib/api";
 
 // River of Futures: each idea's simulated paths (decision.futures_preview, [day, cumulative cents])
 // as thin lines, a p10–p90 ribbon and a median line, revealed left to right. Colors follow the idea.
-export const SERIES = ["#338ced", "#e76624", "#00a888", "#d28e05"]; // validated on the dark panel
-export const BLOCKED = "#5c626c";
+// Series colours, validated for each theme's surface (assigned in fixed order, following the idea).
+export const SERIES = {
+  light: ["#257de0", "#f47230", "#00b894", "#f2a600"],
+  dark: ["#338ced", "#e76624", "#00a888", "#d28e05"],
+};
+export const BLOCKED = { light: "#b0b0b6", dark: "#5c5c62" };
 
 const W = 1100, H = 400, M = { l: 70, r: 270, t: 16, b: 40 };
 const PW = W - M.l - M.r, PH = H - M.t - M.b;
@@ -25,7 +29,7 @@ const quantile = (xs: number[], q: number) => {
 };
 const kUsd = (c: number) => (c === 0 ? "$0" : `$${Math.round(c / 100000)}k`);
 
-export default function River({ decision, colorOf }: { decision: any; colorOf: (id: string) => string }) {
+export default function River({ decision, colorOf, blocked }: { decision: any; colorOf: (id: string) => string; blocked: string }) {
   const preview: Record<string, Path[]> = decision?.futures_preview ?? {};
   const ideas: any[] = (decision?.ideas ?? []).filter((i: any) => preview[i.idea_id]?.length);
   const [t, setT] = useState(0);
@@ -65,7 +69,7 @@ export default function River({ decision, colorOf }: { decision: any; colorOf: (
     if (k === 0) return `M${x(d)},${y(c)}`;
     return `${s} H${x(d)} V${y(c)}`;
   }, "") + ` H${x(xMax)}`;
-  const color = (i: any) => (i.policy?.allowed === false ? BLOCKED : colorOf(i.idea_id));
+  const color = (i: any) => (i.policy?.allowed === false ? blocked : colorOf(i.idea_id));
 
   // direct labels at the right end, nudged apart
   const labels = ideas.map((i) => ({ i, y: y(bands[i.idea_id][SAMPLES].mid) })).sort((a, b) => a.y - b.y);
@@ -126,7 +130,7 @@ export default function River({ decision, colorOf }: { decision: any; colorOf: (
         )}
       </svg>
       {hoverDay != null && (
-        <div className="card" style={{ position: "absolute", top: 8, left: `${(x(hoverDay) / W) * 100}%`, transform: "translateX(12px)",
+        <div className="card" style={{ position: "absolute", top: 8, boxShadow: "var(--shadow)", left: `${(x(hoverDay) / W) * 100}%`, transform: "translateX(12px)",
           padding: "8px 12px", fontSize: 14, pointerEvents: "none", whiteSpace: "nowrap" }}>
           <b>day {Math.round(hoverDay)}</b> · median recovered
           {ideas.map((i) => {

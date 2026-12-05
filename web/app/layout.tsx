@@ -1,25 +1,37 @@
 import "./globals.css";
 import type { ReactNode } from "react";
-import Celia from "./_components/Celia";
+import { THEME_BOOT } from "@/lib/theme";
+import ActivityDrawer from "./_components/ActivityDrawer";
+import CeliaSVG from "./_components/CeliaSVG";
+import ThemeToggle from "./_components/ThemeToggle";
 
-export const metadata = { title: "Celia", description: "Celia: a finance agent bold enough to act, safe enough to trust.", manifest: "/manifest.webmanifest" };
-export const viewport = { themeColor: "#13100e", width: "device-width", initialScale: 1 };
+export const metadata = {
+  title: "Celia",
+  description: "Celia: a finance agent bold enough to act, safe enough to trust.",
+  manifest: "/manifest.webmanifest",
+};
+export const viewport = {
+  width: "device-width", initialScale: 1,
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#ffffff" }, { media: "(prefers-color-scheme: dark)", color: "#000000" }],
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" data-theme="light" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} /></head>
       <body>
-        <div className="wrap">
-          <header className="topbar">
-            <a href="/" className="brand"><Celia size={38} still tier={1} />Celia</a>
-            <nav className="nav">
-              <a href="/">Dashboard</a><a href="/futures">Futures</a><a href="/trust">Trust</a>
-              <a href="/twin">Try to break it</a><a href="/submit">Send an email</a>
-              <a href="/approve/latest">Approvals</a><a href="/register">Passkey</a>
+        <header className="topbar">
+          <div className="container">
+            <a href="/" className="brand"><CeliaSVG size={28} still tier={0} />Celia</a>
+            <nav className="topnav" aria-label="Main">
+              <a className="sec" href="/#case">The case</a><a className="sec" href="/#think">Thinking</a>
+              <a className="sec" href="/#approve">Approval</a><a className="sec" href="/#trust">Trust</a><a className="sec" href="/#fool">Try it</a>
+              <ActivityDrawer />
+              <ThemeToggle />
             </nav>
-          </header>
-          {children}
-        </div>
+          </div>
+        </header>
+        {children}
       </body>
     </html>
   );

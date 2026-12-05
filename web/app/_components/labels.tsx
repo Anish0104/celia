@@ -1,9 +1,16 @@
-// Small honest labels. A pill says where a value came from; "dim" pills mark fallbacks and mocks.
-export function Pill({ children, dim, tone }: { children: React.ReactNode; dim?: boolean; tone?: "amber" | "green" | "red" }) {
-  return <span className={`pill ${dim ? "dim" : ""} ${tone ?? ""}`} style={{ fontSize: 12, marginLeft: 6 }}>{children}</span>;
+import type { ReactNode } from "react";
+
+// Small, quiet honesty labels: where a value came from ("fixture", "sandbox", "replay", ...).
+export function Pill({ children, tone }: { children: ReactNode; tone?: "amber" | "green" | "red" | "accent"; dim?: boolean }) {
+  return <span className={`pill ${tone ?? ""}`}>{children}</span>;
 }
 
 /** "fixture" pill when a backend module is mocked, nothing when it is real or unknown. */
 export function MockedPill({ health, module }: { health: any; module: string }) {
-  return health?.modules?.[module] === "mock" ? <Pill dim>fixture · {module} mocked</Pill> : null;
+  return health?.modules?.[module] === "mock" ? <Pill>fixture</Pill> : null;
+}
+
+/** A hash as "fingerprint ✓" with the full value on hover. */
+export function Fingerprint({ hash, ok = true }: { hash?: string; ok?: boolean }) {
+  return <span className={`fingerprint ${ok ? "" : "red"}`} title={hash}>{ok ? "fingerprint ✓" : "fingerprint ✗"}</span>;
 }

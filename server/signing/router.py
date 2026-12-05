@@ -45,7 +45,7 @@ def _latest_pending() -> dict:
 
 @router.get("/intents/latest")
 def latest_pending():
-    """Newest pending intent, polled by the phone page /approve/latest."""
+    """Newest pending intent, polled by the phone page /approve."""
     return mock_or("signing", "intent", _latest_pending)
 
 
