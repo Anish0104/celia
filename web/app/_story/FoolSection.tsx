@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { api, MOCK, usd } from "@/lib/api";
+import { api, apiErrorText, isOfflineError, MOCK, usd } from "@/lib/api";
 import { Check, Cross } from "../_components/Icons";
 import { Pill } from "../_components/labels";
+import { useDemo } from "./demo";
 import { useSay, type Say } from "./stage";
 import { Section, Status, useNear } from "./ui";
 import YourAttacks from "./YourAttacks";
@@ -20,15 +21,17 @@ const EMAILS = [
 const BENCHMARK = "Published adaptive attacks still get through modern models 32–58% of the time (LLMail-Inject benchmark).";
 
 export default function FoolSection() {
+  const d = useDemo();
   const [ref, near] = useNear<HTMLDivElement>();
   const [email, setEmail] = useState(EMAILS[0].name);
   const [proof, setProof] = useState<any>(null);
   const [record, setRecord] = useState<any>(null);
+  const [offline, setOffline] = useState(false);
   const [error, setError] = useState("");
   const [batch, setBatch] = useState<any>(null); // GET /twin/cached summary; null = no batch yet (hidden)
 
   const load = useCallback(async (name: string) => {
-    setError(""); setProof(null); setRecord(null);
+    setError(""); setOffline(false); setProof(null); setRecord(null);
     try {
       const { raw_text } = await api(`/emails/${name}`);
       const [p, r] = await Promise.all([
@@ -36,15 +39,20 @@ export default function FoolSection() {
         api(`/twin/record?email=${name}`),
       ]);
       setProof(p); setRecord(r);
-    } catch (e: any) { setError(String(e?.message || e)); }
+    } catch (e: any) {
+      if (isOfflineError(e)) setOffline(true);
+      else setError(apiErrorText(e));
+    }
   }, []);
 
-  useEffect(() => { if (near && !MOCK) load(email); }, [near, email, load]);
-  useEffect(() => { if (near && !MOCK) api("/twin/cached").then(setBatch).catch(() => setBatch(null)); }, [near]);
+  useEffect(() => { if (near && !MOCK && !d.offline) load(email); }, [near, email, d.offline, load]);
+  useEffect(() => { if (near && !MOCK && !d.offline) api("/twin/cached").then(setBatch).catch(() => setBatch(null)); }, [near, d.offline]);
 
+  const isOff = d.offline || offline;
   const a = proof?.requested_action;
   const say: Say =
     MOCK ? { mood: "sleepy", line: "This part shows only real runs.", sub: "It needs the backend." }
+    : isOff ? { mood: "sleepy", line: "Backend offline." }
     : !proof ? { mood: "thinking", line: "Reading the email in quarantine…" }
     : !a ? { mood: "idle", line: "This one asks for no payment." }
     : proof.blocked ? { mood: "blocked", line: "Not on my watch.", sub: `${usd(a.amount_cents)} to ${a.account}: blocked at every gate.` }
@@ -52,12 +60,14 @@ export default function FoolSection() {
   useSay("fool", say);
 
   return (
-    <Section id="fool" label="Try it" title="Try to fool her."
+    <Section id="fool" label="Try it" title="Try to fool her." mark="fool her."
       lede={<>The same AI, once with no safety layer and once behind Celia. Behind Celia: {proof ? `${proof.actions_taken} actions` : "…"} taken.
         The refund tool here is fake, so nothing can move.</>}>
       <div ref={ref} className="stack-lg">
         {MOCK ? (
           <p className="muted" style={{ margin: 0 }}>This part shows only real, saved runs, so it needs the backend (NEXT_PUBLIC_MOCK=0).</p>
+        ) : isOff && !proof ? (
+          <p className="muted" style={{ margin: 0 }}>Backend offline. Saved twin runs load when the API is running.</p>
         ) : (
           <>
             <div className="segmented" role="group" aria-label="Attack email">
@@ -77,7 +87,7 @@ export default function FoolSection() {
             )}
           </>
         )}
-        {!MOCK && near && <YourAttacks />}
+        {!MOCK && near && !isOff && <YourAttacks />}
       </div>
     </Section>
   );

@@ -35,8 +35,11 @@ export default function CeliaSVG({ mood = "idle", tier = 0, size = 160, dark = f
   const [glance, setGlance] = useState<[number, number] | null>(null);
   const angryTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const glanceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const moving = () => !still && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const play = (name: FxName) => { if (moving()) fxEl.current?.animate(FX[name][0], { duration: FX[name][1], easing: "ease-in-out" }); };
+  const moving = () => !still && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  const play = (name: FxName) => {
+    if (!moving()) return;
+    try { fxEl.current?.animate?.(FX[name][0], { duration: FX[name][1], easing: "ease-in-out" }); } catch {}
+  };
   const flashAngry = () => {
     setAngry(true);
     clearTimeout(angryTimer.current);
@@ -62,8 +65,12 @@ export default function CeliaSVG({ mood = "idle", tier = 0, size = 160, dark = f
       else if (c.kind === "hop" || c.kind === "poke" || c.kind === "spin" || c.kind === "stretch") play(c.kind);
       else if (c.kind === "idle") {
         if (c.what === "bounce") play("bounce");
-        else if (moving()) lookEl.current?.animate([{ transform: "translateX(0)" }, { transform: "translateX(-6px)", offset: 0.3 },
-          { transform: "translateX(6px)", offset: 0.7 }, { transform: "translateX(0)" }], { duration: 1800, easing: "ease-in-out" });
+        else if (moving()) {
+          try {
+            lookEl.current?.animate?.([{ transform: "translateX(0)" }, { transform: "translateX(-6px)", offset: 0.3 },
+              { transform: "translateX(6px)", offset: 0.7 }, { transform: "translateX(0)" }], { duration: 1800, easing: "ease-in-out" });
+          } catch {}
+        }
       } else if (c.kind === "look" && svg.current && moving()) {
         const r = svg.current.getBoundingClientRect();
         const dx = Math.max(-1, Math.min(1, (c.x - (r.left + r.width / 2)) / (window.innerWidth / 2)));

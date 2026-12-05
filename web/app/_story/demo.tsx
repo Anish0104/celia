@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { api, MOCK } from "@/lib/api";
+import { api, apiErrorText, isOfflineError, MOCK } from "@/lib/api";
 
 // The demo's shared state for sections 1-3 of the story: the case, Celia's decision, the intent the
 // approver signs, the payment and the tamper test. The API calls are the same ones the old dashboard
@@ -41,7 +41,10 @@ function useDemoState() {
 
   const step = useCallback(async (p: Phase, fn: () => Promise<void>) => {
     setPhase(p); setError("");
-    try { await fn(); } catch (e: any) { setError(String(e?.message || e)); } finally { setPhase(null); }
+    try { await fn(); } catch (e: any) {
+      if (isOfflineError(e)) setHealth(null);
+      setError(apiErrorText(e));
+    } finally { setPhase(null); }
   }, []);
 
   const clearAfterCase = () => {
@@ -76,7 +79,10 @@ function useDemoState() {
       const d = await api("/decide", { method: "POST", body: { case_id: kase?.case_id ?? DEMO_CASE, assumptions: { p_default: pDefault } } });
       if (mine === seq.current) setDecision(d);
     } catch (e: any) {
-      if (mine === seq.current) setError(String(e?.message || e));
+      if (mine === seq.current) {
+        if (isOfflineError(e)) setHealth(null);
+        setError(apiErrorText(e));
+      }
     } finally {
       if (mine === seq.current) setRerunning(false);
     }
@@ -115,7 +121,10 @@ function useDemoState() {
         await sleep(1500);
         setOutcome(await api(`/payments/mock/${intent.intent_id}/settle`, { method: "POST" }));
         await loadTrust();
-      } catch (e: any) { setError(String(e?.message || e)); }
+      } catch (e: any) {
+        if (isOfflineError(e)) setHealth(null);
+        setError(apiErrorText(e));
+      }
     })();
   }, [intent, loadTrust]);
 
@@ -165,7 +174,7 @@ function useDemoState() {
   });
 
   return {
-    health, healthChecked, trust, kase, decision, rerunning, intent, payment, outcome, tamper, news, ledgerTamper, phase, error,
+    health, healthChecked, offline: healthChecked && !health && !MOCK, trust, kase, decision, rerunning, intent, payment, outcome, tamper, news, ledgerTamper, phase, error,
     busy: phase !== null, openCase, emailArrives, newsArrives, rerun, sendToPhone, runTamper, tamperLedger, repairLedger,
     reset, loadTrust, setTrust,
   };

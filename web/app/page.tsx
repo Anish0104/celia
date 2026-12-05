@@ -74,7 +74,7 @@ function Intro() {
   const d = useDemo();
   const size = useHeroSize();
   const say: Say =
-    d.healthChecked && !d.health && !MOCK ? { mood: "sleepy", line: "I can't reach my backend yet.", sub: "Start the API, then reload." }
+    d.offline ? { mood: "sleepy", line: "Backend offline.", sub: "Start the API to run live actions." }
     : MOCK ? { mood: "sleepy", line: "I'm showing sample data.", sub: "Fixture mode." }
     : { mood: "idle", line: "Hi, I'm Celia." };
   useSay("intro", say);
@@ -84,14 +84,14 @@ function Intro() {
         <TrustRings tier={d.trust?.tier} size={size} />
         <Celia mood={say.mood} tier={d.trust?.tier} size={size} />
       </div>
-      <Reveal as="h1" className="display" pre={2}
+      <Reveal as="h1" className="display" pre={2} mark="money moves."
         text="Meet Celia. She checks every move your finance AI wants to make before any money moves." />
       <FadeUp>
         <div className="hero-links">
           <a href="#case">See how it works <Arrow /></a>
           <a href="#fool">Try to fool her <Arrow /></a>
         </div>
-        {(MOCK || (d.healthChecked && !d.health)) && <p className="hero-note">{say.line} {say.sub}</p>}
+        {(MOCK || d.offline) && <p className="hero-note">{say.line} {say.sub}</p>}
       </FadeUp>
     </section>
   );
@@ -102,7 +102,7 @@ function Closing() {
   useSay("closing", { mood: "idle", line: "Thanks for watching.", tier: d.trust?.tier });
   return (
     <section id="closing" className="closing">
-      <Reveal text="Bold enough to act. Safe enough to trust." />
+      <Reveal text="Bold enough to act. Safe enough to trust." mark="to trust." />
     </section>
   );
 }

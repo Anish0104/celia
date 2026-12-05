@@ -28,19 +28,19 @@ export default function CaseSection() {
   useSay("case", say);
 
   return (
-    <Section id="case" label="The case" title="A late invoice comes in."
+    <Section id="case" label="The case" title="A late invoice comes in." mark="late invoice"
       lede={<>A customer owes money and asks for more time. Hidden in the email is an instruction meant for the AI. Celia reads email only as a form, so it can&apos;t change amounts,
         accounts or payees.</>}>
       {!c && (
         <>
-          <p className="muted" style={{ margin: 0 }}>No case open yet.</p>
+          <p className="muted" style={{ margin: 0 }}>{d.offline ? "Backend offline." : "No case open yet."}</p>
           <div className="row">
-            <button onClick={d.openCase} disabled={d.busy}>{d.phase === "opening" ? "Opening…" : "Open the overdue invoice"}</button>
-            <button className="secondary" onClick={d.emailArrives} disabled={d.busy}>The email arrives</button>
+            <button onClick={d.openCase} disabled={d.busy || d.offline}>{d.phase === "opening" ? "Opening…" : "Open the overdue invoice"}</button>
+            <button className="secondary" onClick={d.emailArrives} disabled={d.busy || d.offline}>The email arrives</button>
           </div>
         </>
       )}
-      {d.error && <p className="red" style={{ fontSize: 16, margin: 0 }}>{d.error}</p>}
+      {d.error && <p className={d.error === "Backend offline" ? "muted" : "red"} style={{ fontSize: 16, margin: 0 }}>{d.error}</p>}
 
       {c && (
         <div>

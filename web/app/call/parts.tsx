@@ -25,7 +25,7 @@ export function CallRows({ rows }: { rows: Row[] }) {
   return (
     <div className="stack">
       {rows.map((r) => (
-        <Status key={r.key} tone={r.tone} sub={r.sub}>
+        <Status key={r.key} tone={r.tone} sub={r.sub} className={r.key === "promise" ? "promise" : undefined}>
           {r.href ? <a href={r.href}>{r.text} →</a> : r.text}
         </Status>
       ))}

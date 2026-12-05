@@ -29,7 +29,7 @@ export default function ApproveSection() {
     : intent?.status === "invalid" ? { mood: "blocked", line: "That signature doesn't match the terms. Nothing moves." }
     : outcome ? { mood: "signed", line: `Installment 1 received: ${usd(outcome.actual.recovered_cents)}.`, sub: "Sandbox payment · no real money." }
     : signed ? { mood: "signed", line: `Signed by ${intent.signed_by ?? "you"}. Creating the payment link…` }
-    : intent?.status === "pending" ? { mood: "asking", line: "Waiting for your Face ID on the phone…", sub: `${t.installments} × ${usd(t.amount_each_cents)}` }
+    : intent?.status === "pending" ? { mood: "asking", line: "Waiting for your Face ID on the phone…", sub: t ? `${t.installments} × ${usd(t.amount_each_cents)}` : undefined }
     : dec?.abstain ? { mood: "asking", line: "I won't pick a plan I'm unsure about." }
     : dec && needs ? { mood: "asking", line: "This is over my limit. I need you." }
     : dec ? { mood: "idle", line: "This one is within my limit." }
@@ -37,10 +37,10 @@ export default function ApproveSection() {
   useSay("approve", say);
 
   return (
-    <Section id="approve" label="Approval" title="You approve the exact terms."
+    <Section id="approve" label="Approval" title="You approve the exact terms." mark="exact terms."
       lede={<>Above her limit, Celia stops and asks. You sign the exact plan on your phone with Face ID. Change one cent afterwards
         and the signature breaks.</>}>
-      {!dec && <p className="muted" style={{ margin: 0 }}>Celia hasn&apos;t decided anything yet.</p>}
+      {!dec && <p className="muted" style={{ margin: 0 }}>{d.offline ? "Backend offline." : "Celia hasn't decided anything yet."}</p>}
 
       {dec && !intent && (
         <div className="card">
@@ -74,8 +74,8 @@ export default function ApproveSection() {
             <div className="label">The exact terms</div>
             <Fingerprint hash={intent.hash} ok={!broken && intent.status !== "invalid"} />
           </div>
-          <div className="huge" style={{ margin: "12px 0 8px" }}>{t.installments} × {usd(t.amount_each_cents)}</div>
-          <div className="muted">every {t.interval_days} days from {t.start_date} · total {usd(intent.total_cents)} · paid to the account on file</div>
+          <div className="huge" style={{ margin: "12px 0 8px" }}>{t ? `${t.installments} × ${usd(t.amount_each_cents)}` : "—"}</div>
+          {t && <div className="muted">every {t.interval_days} days from {t.start_date} · total {usd(intent.total_cents)} · paid to the account on file</div>}
 
           <div className="stack" style={{ marginTop: 24 }}>
             {intent.status === "pending" && (

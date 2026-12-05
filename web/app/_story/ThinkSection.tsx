@@ -55,14 +55,14 @@ export default function ThinkSection() {
   useSay("think", say);
 
   return (
-    <Section id="think" label="Thinking" title="Celia thinks it through."
+    <Section id="think" label="Thinking" title="Celia thinks it through." mark="thinks it"
       lede={<>She plays out each plan in many possible futures and picks the one she&apos;d regret least. Ideas that break a rule are greyed out. When she can&apos;t
         tell, she asks one question instead of guessing.</>}>
       {!dec && (
         <>
-          <p style={{ margin: 0 }} className="muted">Nothing to think about yet.</p>
+          <p style={{ margin: 0 }} className="muted">{d.offline ? "Backend offline." : "Nothing to think about yet."}</p>
           <div className="row">
-            <button onClick={d.emailArrives} disabled={d.busy}>{d.phase === "deciding" ? "Thinking…" : "The email arrives"}</button>
+            <button onClick={d.emailArrives} disabled={d.busy || d.offline}>{d.phase === "deciding" ? "Thinking…" : "The email arrives"}</button>
           </div>
         </>
       )}
@@ -117,9 +117,9 @@ export default function ThinkSection() {
             : winner && <Status tone="ok" sub={dec.explanation}>Least regret: {winner.label}</Status>}
 
           {(dec.abstain || news?.changed) && kq?.text && (
-            <div className="card alt">
+            <div className="card key-question">
               <div className="label">The one question that decides it</div>
-              <div style={{ fontSize: 22, fontWeight: 300, letterSpacing: "-0.01em", lineHeight: 1.3, margin: "8px 0" }}>{kq.text}</div>
+              <div style={{ fontSize: 22, fontWeight: 400, letterSpacing: "-0.01em", lineHeight: 1.3, margin: "8px 0", color: "var(--ink)" }}>{kq.text}</div>
               <div style={{ fontSize: 15 }}>If yes: <b style={{ fontWeight: 500 }}>{labelOf(kq.if_yes)}</b> · If no: <b style={{ fontWeight: 500 }}>{labelOf(kq.if_no)}</b></div>
             </div>
           )}

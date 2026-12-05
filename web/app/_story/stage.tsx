@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import Celia from "../_components/Celia";
 import TrustRings from "../_components/TrustRings";
 import type { Mood } from "@/lib/celia";
@@ -112,15 +112,13 @@ export function StageCelia({ fallbackTier }: { fallbackTier?: number | null }) {
           {!narrow && <TrustRings tier={tier} size={STAGE_PX} />}
           <Celia mood={say.mood} tier={tier} size={narrow ? 72 : STAGE_PX} />
         </div>
-        <AnimatePresence mode="wait">
-          {say.line && (
-            <motion.div key={say.line} className="bubble" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.25 }}>
-              {say.line}
-              {say.sub && <span className="sub">{say.sub}</span>}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {say.line && (
+          <motion.div key={say.line} className="bubble" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22 }}>
+            {say.line}
+            {say.sub && <span className="sub">{say.sub}</span>}
+          </motion.div>
+        )}
       </div>
     </aside>
   );

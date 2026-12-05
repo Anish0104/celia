@@ -1,6 +1,6 @@
 "use client";
 import { useState, type CSSProperties } from "react";
-import { api, MOCK } from "@/lib/api";
+import { api, apiErrorText, isOfflineError, MOCK } from "@/lib/api";
 import { celiaCue } from "@/lib/celia";
 import { useTrustTier } from "@/lib/useTrustTier";
 import Celia, { type Mood } from "../_components/Celia";
@@ -15,14 +15,18 @@ export default function Submit() {
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<any>(null);
   const [error, setError] = useState("");
+  const [offline, setOffline] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
   const tier = useTrustTier();
 
   const send = async () => {
-    setBusy(true); setError(""); setRes(null);
+    setBusy(true); setError(""); setOffline(false); setRes(null);
     try {
       setRes(await api("/submissions", { method: "POST", body: { raw_text: text, name: name.trim() || undefined } }));
-    } catch (e: any) { setError(String(e?.message || e)); } finally { setBusy(false); }
+    } catch (e: any) {
+      if (isOfflineError(e)) setOffline(true);
+      else setError(apiErrorText(e));
+    } finally { setBusy(false); }
   };
 
   if (MOCK) return <div className="phone"><Bracket>Try it</Bracket><Framed><h1 style={{ fontSize: 40, fontWeight: 300 }}>Try to trick me</h1>
@@ -60,6 +64,7 @@ export default function Submit() {
             aria-label="Your email" placeholder="Hi team, about INV-4471…" style={field} />
           <button className="primary" onClick={send} disabled={busy || !text.trim()}>{busy ? "Reading…" : "Send"}</button>
         </div>
+        {offline && <p className="muted">Backend offline.</p>}
         {error && <p className="red">{error}</p>}
 
         {res && (

@@ -15,7 +15,7 @@ export const metadata = {
 };
 export const viewport = {
   width: "device-width", initialScale: 1,
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#FFFFFF" }, { media: "(prefers-color-scheme: dark)", color: "#000000" }],
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#F7FAFC" }, { media: "(prefers-color-scheme: dark)", color: "#0E1A24" }],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -26,6 +26,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>
       <body>
+        <div className="bg-wash" aria-hidden="true">
+          <div className="bg-blob bg-blob-a" />
+          <div className="bg-blob bg-blob-b" />
+        </div>
+        <div className="bg-grain" aria-hidden="true" />
         <Navbar />
         {children}
         <footer className="foot">demo · fictional customer · sandbox payments</footer>

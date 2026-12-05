@@ -110,6 +110,24 @@ function watchMoney() {
   }, { passive: true });
 }
 
+function makeBus(): EventTarget {
+  try { return new EventTarget(); } catch {
+    const m: Record<string, Set<EventListener>> = {};
+    return {
+      addEventListener(t: string, f: EventListenerOrEventListenerObject | null) {
+        if (typeof f === "function") (m[t] ||= new Set()).add(f);
+      },
+      removeEventListener(t: string, f: EventListenerOrEventListenerObject | null) {
+        if (typeof f === "function") m[t]?.delete(f);
+      },
+      dispatchEvent(e: Event) {
+        m[e.type]?.forEach((f) => { try { f(e); } catch {} });
+        return true;
+      },
+    } as unknown as EventTarget;
+  }
+}
+
 export default function Celia({ mood = "idle", tier, size = "medium", className }: {
   mood?: Mood; tier?: number | null; size?: keyof typeof CELIA_SIZE | number; className?: string;
 }) {
@@ -124,8 +142,10 @@ export default function Celia({ mood = "idle", tier, size = "medium", className 
   const [ready, setReady] = useState(false);
   const [lost, setLost] = useState(false);
   const [sleepy, setSleepy] = useState(false);
-  const bus = useMemo(() => new EventTarget(), []);
-  const send = (cue: Cue) => bus.dispatchEvent(new CustomEvent<Cue>("cue", { detail: cue }));
+  const bus = useMemo(() => makeBus(), []);
+  const send = (cue: Cue) => {
+    try { bus.dispatchEvent(new CustomEvent<Cue>("cue", { detail: cue })); } catch {}
+  };
 
   // 3D: decided once (reduced motion turns it off; nothing else ever unmounts it)
   useEffect(() => {
@@ -177,7 +197,10 @@ export default function Celia({ mood = "idle", tier, size = "medium", className 
         <div style={{ position: "absolute", inset: 0, opacity: show3D ? 1 : 0, transition: "opacity .5s ease" }}>
           <Fallback2D onFail={() => { setReady(false); setWant3D(false); }}>
             <Celia3D mood={shown} dark={theme === "dark"} size={px} bus={bus}
-              onReady={() => setReady(true)} onLost={() => setLost(true)} onRestored={() => setLost(false)} />
+              onReady={() => setReady(true)}
+              onLost={() => setLost(true)}
+              onRestored={() => setLost(false)}
+              onFail={() => { webgl = false; setReady(false); setWant3D(false); }} />
           </Fallback2D>
         </div>
       )}

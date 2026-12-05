@@ -16,6 +16,7 @@ export default function LimitChart({ steps, upTo }: { steps: any[]; upTo: number
   const [hover, setHover] = useState<number | null>(null);
   const svg = useRef<SVGSVGElement>(null);
   const n = steps.length;
+  if (!n) return null;
   const max = Math.max(...steps.map((s) => s.limit_cents)) * 1.08;
   const x = (i: number) => L + (i / Math.max(n - 1, 1)) * (W - L - R);
   const y = (c: number) => T + (1 - c / max) * (H - T - B);

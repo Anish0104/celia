@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, apiForm, MOCK } from "@/lib/api";
+import { api, apiErrorText, apiForm, isOfflineError, MOCK } from "@/lib/api";
 import { callMood, flagRows, outcomeRows } from "@/lib/callText";
 import { startFallback, type FallbackCall } from "@/lib/fallbackVoice";
 import { startLive, type LiveCall, type Speaker } from "@/lib/live";
@@ -25,6 +25,7 @@ export default function CallPage() {
   const [state, setState] = useState<any>(null);
   const [running, setRunning] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [offline, setOffline] = useState(false);
   const [error, setError] = useState("");
   const [typed, setTyped] = useState("");
   const live = useRef<LiveCall | null>(null);
@@ -87,7 +88,9 @@ export default function CallPage() {
         goFallback(call_id, String(e?.message || e).slice(0, 120));
       }
     } catch (e: any) {
-      setError(String(e?.message || e)); setStatus("idle");
+      if (isOfflineError(e)) setOffline(true);
+      else setError(apiErrorText(e));
+      setStatus("idle");
     }
   };
 
@@ -166,6 +169,7 @@ export default function CallPage() {
         )}
 
         {rows.length > 0 && <div style={{ marginTop: 20 }}><CallRows rows={rows} /></div>}
+        {offline && <p className="muted" style={{ fontSize: 15 }}>Backend offline.</p>}
         {note && <p className="faint" style={{ fontSize: 14 }}>{note}</p>}
         {error && <p className="red" style={{ fontSize: 15 }}>{error}</p>}
       </Framed>
@@ -185,6 +189,7 @@ function CheckCamera({ callId, onScanned, onError }: { callId: string; onScanned
 
   const show = async () => {
     try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera unavailable in this browser");
       stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 } } });
       setOpen(true);
       requestAnimationFrame(() => { if (video.current) { video.current.srcObject = stream.current; video.current.play().catch(() => {}); } });

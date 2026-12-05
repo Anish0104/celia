@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, ApiError, usd } from "@/lib/api";
+import { api, ApiError, apiErrorText, isOfflineError, usd } from "@/lib/api";
 import { Pill } from "../_components/labels";
 import { useDemo } from "./demo";
 import LimitChart, { EVENT_STYLE } from "./LimitChart";
@@ -17,8 +17,9 @@ const MISS_HOLD_MS = 2500;
 
 export default function TrustSection() {
   const [ref, near] = useNear<HTMLDivElement>();
-  const { loadTrust } = useDemo(); // keeps the hero's trust rings in step with live trust
+  const { loadTrust, offline: apiOffline } = useDemo(); // keeps the hero's trust rings in step with live trust
   const [bt, setBt] = useState<any>(null);
+  const [offline, setOffline] = useState(false);
   const [error, setError] = useState("");
   const [i, setI] = useState(-1);
   const [playing, setPlaying] = useState(false);
@@ -31,7 +32,13 @@ export default function TrustSection() {
   const iRef = useRef(-1);
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  useEffect(() => { if (near && !bt) api("/backtest").then(setBt).catch((e) => setError(String(e?.message || e))); }, [near, bt]);
+  useEffect(() => {
+    if (!near || bt || apiOffline) return;
+    api("/backtest").then((r) => { setBt(r); setOffline(false); }).catch((e) => {
+      if (isOfflineError(e)) setOffline(true);
+      else setError(apiErrorText(e));
+    });
+  }, [near, bt, apiOffline]);
 
   const steps: any[] = bt?.steps ?? [];
   const n = steps.length;
@@ -122,11 +129,12 @@ export default function TrustSection() {
   useSay("trust", say);
 
   return (
-    <Section id="trust" label="Trust" title="Trust is earned." more="One miss halves her limit."
+    <Section id="trust" label="Trust" title="Trust is earned." more="One miss halves her limit." mark="earned."
       lede={<>Her limit grows only when her forecasts come true. Here is a fast replay on invoices she never trained on.</>}>
       <div ref={ref} className="stack-lg">
+        {(apiOffline || offline) && !bt && <p className="muted" style={{ margin: 0 }}>Backend offline. Replay loads when the API is running.</p>}
         {error && <p className="red">{error}</p>}
-        {!bt && !error && <p className="muted" style={{ margin: 0 }}>Loading the replay…</p>}
+        {!bt && !error && !apiOffline && !offline && <p className="muted" style={{ margin: 0 }}>Loading the replay…</p>}
         {bt && (
           <>
             <div className="card">

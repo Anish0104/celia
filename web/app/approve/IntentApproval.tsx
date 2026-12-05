@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { api, usd } from "@/lib/api";
+import { api, apiErrorText, usd } from "@/lib/api";
 import { passkeyError, signIntent } from "@/lib/passkey";
 import { useTrustTier } from "@/lib/useTrustTier";
 import Celia, { type Mood } from "../_components/Celia";
@@ -25,7 +25,7 @@ export default function IntentApproval({ intent, onDone, onBusy }:
     try {
       setPayment(await api(`/intents/${intent.intent_id}/pay`, { method: "POST" }));
     } catch (e: any) {
-      setError(String(e?.message || e)); // e.g. 409 terms changed since signing
+      setError(apiErrorText(e)); // e.g. 409 terms changed since signing
     }
   };
 

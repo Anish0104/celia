@@ -28,8 +28,10 @@ export function useTheme(): [Theme, () => void] {
     };
     // 300 ms cross-fade where the browser supports view transitions (CSS sets the duration)
     const d = document as any;
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (d.startViewTransition && !reduce) d.startViewTransition(apply); else apply();
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (d.startViewTransition && !reduce) {
+      try { d.startViewTransition(apply); } catch { apply(); }
+    } else apply();
   }, []);
   return [theme, toggle];
 }

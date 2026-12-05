@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
@@ -14,8 +14,15 @@ import { ANGRY_MS, MOOD_TINT, PEARL, SHEEN, SHEEN_LOOP_S, TINT_MS, type Cue, typ
 // changes, and timers measured on that clock misfired after every pause (the blink flickered).
 type Props = {
   mood: Mood; dark: boolean; size: number; bus: EventTarget;
-  onReady?: () => void; onLost?: () => void; onRestored?: () => void;
+  onReady?: () => void; onLost?: () => void; onRestored?: () => void; onFail?: () => void;
 };
+
+class EnvBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() {}
+  render() { return this.state.failed ? null : this.props.children; }
+}
 
 const damp = THREE.MathUtils.damp;
 const L = 6;                         // shape damping: ~95% of the way in ~0.5 s
@@ -33,30 +40,42 @@ const SHAPE: Record<Mood, { sx: number; sy: number; distort: number; speed: numb
 /** Durations (s) of the one-off motions. */
 const DUR = { shake: 0.7, hop: 0.55, poke: 0.9, spin: 0.85, stretch: 0.9, bounce: 0.5, around: 1.8 };
 
-export default function Celia3D({ mood, dark, size, bus, onReady, onLost, onRestored }: Props) {
+export default function Celia3D({ mood, dark, size, bus, onReady, onLost, onRestored, onFail }: Props) {
   // render only while the tab is visible and this Celia is (nearly) on screen
   const [tabVisible, setTabVisible] = useState(true);
   const [onScreen, setOnScreen] = useState(true);
   const box = useRef<HTMLDivElement>(null);
+  const cbs = useRef({ onReady, onLost, onRestored, onFail });
+  cbs.current = { onReady, onLost, onRestored, onFail };
   useEffect(() => {
     const on = () => setTabVisible(!document.hidden);
     document.addEventListener("visibilitychange", on);
-    const io = new IntersectionObserver(([e]) => setOnScreen(e.isIntersecting), { rootMargin: "120px" });
-    if (box.current) io.observe(box.current);
-    return () => { document.removeEventListener("visibilitychange", on); io.disconnect(); };
+    let io: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined" && box.current) {
+      io = new IntersectionObserver(([e]) => setOnScreen(e.isIntersecting), { rootMargin: "120px" });
+      io.observe(box.current);
+    }
+    const onCtxErr = () => cbs.current.onFail?.();
+    const el = box.current;
+    el?.addEventListener("webglcontextcreationerror", onCtxErr);
+    return () => {
+      document.removeEventListener("visibilitychange", on);
+      io?.disconnect();
+      el?.removeEventListener("webglcontextcreationerror", onCtxErr);
+    };
   }, []);
-  const cbs = useRef({ onReady, onLost, onRestored });
-  cbs.current = { onReady, onLost, onRestored };
   return (
     <div ref={box} style={{ width: size, height: size }} aria-hidden>
       <Canvas dpr={[1, 1.5]} frameloop={tabVisible && onScreen ? "always" : "never"} camera={{ position: [0, 0, 6.2], fov: 34 }}
         // the canvas never moves relative to its box, so don't re-measure (and re-render) on every scroll
         resize={{ scroll: false }}
+        fallback={null}
         gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
         onCreated={({ gl }) => {
           // only a real context loss hands back to the 2D Celia; the canvas stays mounted and comes back on restore
-          gl.domElement.addEventListener("webglcontextlost", () => cbs.current.onLost?.());
+          gl.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); cbs.current.onLost?.(); });
           gl.domElement.addEventListener("webglcontextrestored", () => cbs.current.onRestored?.());
+          gl.domElement.addEventListener("webglcontextcreationerror", () => cbs.current.onFail?.());
           requestAnimationFrame(() => cbs.current.onReady?.());
         }}>
         <ambientLight intensity={dark ? 0.85 : 1.2} />
@@ -64,12 +83,14 @@ export default function Celia3D({ mood, dark, size, bus, onReady, onLost, onRest
         <directionalLight position={[-3, 4, 5]} intensity={dark ? 1.0 : 1.2} />
         <directionalLight position={[-3, 2, -4]} intensity={1.4} color="#C9B8FF" />
         <directionalLight position={[3, -1.5, -4]} intensity={1.4} color="#9DB4F5" />
-        <Environment resolution={64}>
-          <Lightformer form="rect" intensity={2} position={[-1, 3, 4]} scale={[7, 2.4, 1]} />
-          <Lightformer form="circle" intensity={1.2} color="#CFE0FF" position={[-4, 1, -2]} scale={3} />
-          <Lightformer form="circle" intensity={1.2} color="#FFE1D2" position={[4, -1, -2]} scale={3} />
-          <Lightformer form="rect" intensity={0.8} position={[0, -3, 2]} scale={[6, 1, 1]} />
-        </Environment>
+        <EnvBoundary>
+          <Environment resolution={64}>
+            <Lightformer form="rect" intensity={2} position={[-1, 3, 4]} scale={[7, 2.4, 1]} />
+            <Lightformer form="circle" intensity={1.2} color="#CFE0FF" position={[-4, 1, -2]} scale={3} />
+            <Lightformer form="circle" intensity={1.2} color="#FFE1D2" position={[4, -1, -2]} scale={3} />
+            <Lightformer form="rect" intensity={0.8} position={[0, -3, 2]} scale={[6, 1, 1]} />
+          </Environment>
+        </EnvBoundary>
         <Character mood={mood} dark={dark} bus={bus} />
       </Canvas>
     </div>
@@ -80,7 +101,8 @@ function useCanvasTexture(draw: (g: CanvasRenderingContext2D) => void, deps: unk
   return useMemo(() => {
     const c = document.createElement("canvas");
     c.width = c.height = 128;
-    draw(c.getContext("2d")!);
+    const ctx = c.getContext("2d");
+    if (ctx) draw(ctx);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
@@ -237,7 +259,7 @@ function Character({ mood, dark, bus }: { mood: Mood; dark: boolean; bus: EventT
       if (e.pointerType === "touch" || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return;
       pointer.current = toLook(e.clientX, e.clientY);
     };
-    const coarse = window.matchMedia("(pointer: coarse)").matches;
+    const coarse = !!window.matchMedia?.("(pointer: coarse)")?.matches;
     let lastY = window.scrollY;
     const scroll = () => {
       const dy = window.scrollY - lastY;

@@ -27,7 +27,8 @@ function toBase64(bytes: Uint8Array) {
 /** An AudioContext at `rate` if the browser allows it, else at its own rate. Older iOS Safari only has
  *  webkitAudioContext, and some versions refuse a custom sampleRate. */
 function audioContext(rate: number): AudioContext {
-  const AC: typeof AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+  const AC: typeof AudioContext | undefined = window.AudioContext || (window as any).webkitAudioContext;
+  if (!AC) throw new Error("AudioContext unavailable");
   try { return new AC({ sampleRate: rate }); } catch { return new AC(); }
 }
 
@@ -142,6 +143,7 @@ export async function startLive(callId: string, h: LiveHandlers): Promise<LiveCa
   });
 
   // microphone -> 16 kHz PCM -> the session
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error("Microphone unavailable in this browser");
   const mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
   const inCtx = audioContext(IN_RATE);
   const src = inCtx.createMediaStreamSource(mic);
