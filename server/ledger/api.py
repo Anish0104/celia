@@ -30,6 +30,7 @@ _store_lock = threading.Lock()
 _write_lock = threading.RLock()
 _pending_fallback: Optional[dict] = None
 _tamper_backup: dict[int, dict] = {}
+_admin = None
 
 
 def _now() -> str:
@@ -62,16 +63,47 @@ def store():
         return _store
 
 
-def reset_store(new=None) -> None:
-    """Tests and scripts: forget the chosen store (or force one)."""
-    global _store, _pending_fallback
+def reset_store(new=None, admin=None) -> None:
+    """Tests and scripts: forget the chosen store (or force one, and optionally an admin store)."""
+    global _store, _pending_fallback, _admin
     with _store_lock:
-        _store, _pending_fallback = new, None
+        _store, _pending_fallback, _admin = new, None, admin
     _tamper_backup.clear()
 
 
 def backend() -> str:
     return store().name
+
+
+def admin_store():
+    """The admin connection (MONGODB_ADMIN_URI) for the tamper demo and repair: the app's own user
+    cannot edit history. Falls back to the app store when no admin URI is set (or on JSONL)."""
+    global _admin
+    s = store()
+    if _admin is not None:
+        return _admin
+    uri = os.getenv("MONGODB_ADMIN_URI", "").strip()
+    if s.name != "mongodb" or not uri:
+        return s
+    if _admin is None:
+        try:
+            _admin = MongoStore(uri)
+        except Exception:  # noqa: BLE001
+            return s
+    return _admin
+
+
+def guards() -> dict:
+    """Is history protected by MongoDB itself? Runs the forbidden writes as the app user."""
+    from server.ledger import guards as G
+    s = store()
+    if s.name != "mongodb":
+        return {"backend": s.name, "all_refused": False, "note": "the append-only role needs MongoDB"}
+    a = admin_store()
+    out = G.probe(s.db, a.db if a is not s else None)
+    out["backend"] = "mongodb"
+    out["separate_admin_user"] = a is not s
+    return out
 
 
 def _switch_to_jsonl(reason: str) -> None:
@@ -303,28 +335,35 @@ def _set_path(obj: dict, path: str, value) -> None:
     obj[keys_[-1]] = value
 
 
-def tamper(seq: int, field: str, value) -> dict:
-    """DEMO ONLY: edit a stored event directly (bypassing log_event), then return the ledger + verify."""
+def tamper(seq: int, field: str, value, as_user: str = "admin") -> dict:
+    """DEMO ONLY: edit a stored event directly (bypassing log_event), then return the ledger + verify.
+    as_user="app": try it with the app's own database user -> MongoDB refuses (append-only role).
+    as_user="admin": the admin user forces it through -> the hash chain catches it."""
     if mocked("ledger"):
         return fixtures.load("ledger_tampered")
     if field.split(".")[0] in ("seq",):
         raise ValueError("seq cannot be tampered (it is the storage key)")
-    s = store()
+    s = store() if as_user == "app" else admin_store()
     e = s.get(seq)
     if e is None:
         raise KeyError(f"no event with seq {seq}")
+    edited = json.loads(json.dumps(e))
+    _set_path(edited, field, chain.clean(value))
+    try:
+        s.replace(seq, edited)
+    except Exception as ex:  # noqa: BLE001 - the app role is not allowed to update events
+        from server.ledger.guards import describe
+        return {**get_ledger(), "tampered": None, "refused": {"as_user": as_user, "seq": seq, **describe(ex)}}
     _tamper_backup.setdefault(seq, json.loads(json.dumps(e)))
-    e = json.loads(json.dumps(e))
-    _set_path(e, field, chain.clean(value))
-    s.replace(seq, e)
-    return {**get_ledger(), "tampered": {"seq": seq, "field": field, "value": value}}
+    return {**get_ledger(), "tampered": {"seq": seq, "field": field, "value": value, "as_user": as_user},
+            "refused": None}
 
 
 def repair() -> dict:
     """DEMO ONLY: put back the events changed by tamper() so the next rehearsal starts green."""
     if mocked("ledger"):
         return fixtures.load("ledger")
-    s = store()
+    s = admin_store()
     restored = sorted(_tamper_backup)
     for seq in restored:
         s.replace(seq, _tamper_backup[seq])

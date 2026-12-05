@@ -16,6 +16,7 @@ class TamperIn(BaseModel):
     seq: int = 3
     field: str = "payload"
     value: object = {"note": "edited"}
+    as_user: str = "admin"  # "app": MongoDB refuses (append-only role); "admin": the hash chain catches it
 
 
 @router.get("/ledger")
@@ -27,7 +28,7 @@ def ledger(case_id: Optional[str] = None, limit: Optional[int] = None):
 def tamper(body: TamperIn):
     """Demo only: edit a stored event directly (bypassing the chain) and return the verify result."""
     try:
-        return api.tamper(body.seq, body.field, body.value)
+        return api.tamper(body.seq, body.field, body.value, body.as_user)
     except KeyError as e:
         raise HTTPException(404, str(e))
     except ValueError as e:
@@ -54,6 +55,15 @@ def add_news(body: NewsIn):
            "source": "demo", "label": "illustrative"}
     api.insert_news(doc)
     return {"ok": True, "news": doc}
+
+
+@router.post("/ledger/guards/check")
+def guards_check():
+    """Run the forbidden writes as the app's database user: edit, delete, edit a checkpoint, insert an
+    event without a valid hash. With the append-only role and validators, every one is refused."""
+    if mocked("ledger"):
+        return {"all_refused": None, "mock": True}
+    return api.guards()
 
 
 @router.post("/ledger/repair")
