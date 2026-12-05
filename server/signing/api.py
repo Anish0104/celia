@@ -34,7 +34,7 @@ PASSKEY_FILE = Path(__file__).resolve().parents[2] / "data" / "passkeys.json"
 
 # In-memory intent store, keyed by intent_id. Insertion order = creation order.
 INTENTS: dict[str, dict] = {}
-# intent_id -> {"assertion": <the browser's assertion JSON>, "credential_id": str}
+# intent_id -> {"assertion": <the browser's assertion JSON>, "credential_id": str, "hash": signed hash}
 SIGNATURES: dict[str, dict] = {}
 # user handle -> list of {"credential_id", "public_key", "sign_count", "user", "created_at"}
 PASSKEYS: dict[str, list[dict]] | None = None  # loaded lazily from PASSKEY_FILE
@@ -114,7 +114,7 @@ def register_verify(body: dict) -> dict:
 
 # ---------- intents
 
-def _load_decision(decision_id: str) -> dict:
+def load_decision(decision_id: str) -> dict:
     """The stored Decision. Uses decision.api.get_decision() once Navneet adds it; while the
     decision module is mocked, the fixture decisions are the store."""
     getter = getattr(decision_api, "get_decision", None)
@@ -152,7 +152,7 @@ def hash_of(intent: dict) -> str:
 
 def create_intent(decision_id: str, idea_id: str) -> dict:
     """Terms come ONLY from the stored Decision's idea; the client sends ids, never numbers."""
-    decision = _load_decision(decision_id)
+    decision = load_decision(decision_id)
     idea = next((i for i in decision.get("ideas", []) if i["idea_id"] == idea_id), None)
     if idea is None:
         raise HTTPException(404, f"idea {idea_id} is not in decision {decision_id}")
@@ -245,12 +245,18 @@ def sign(intent_id: str, assertion: dict) -> dict:
 
     cred["sign_count"] = v.new_sign_count
     _save_passkeys()
-    SIGNATURES[intent_id] = {"assertion": assertion, "credential_id": cred["credential_id"]}
+    SIGNATURES[intent_id] = {"assertion": assertion, "credential_id": cred["credential_id"], "hash": expected}
     intent.update(status="signed", signed_by=cred["user"], signed_at=_now(), credential_id=cred["credential_id"])
     events.log_event("intent_signed", intent["case_id"], "human",
                      {"intent_id": intent_id, "hash": expected, "signed_by": cred["user"],
                       "credential_id": cred["credential_id"]})
     return intent
+
+
+def signed_hash(intent_id: str) -> str | None:
+    """The hash the human's passkey actually signed (the verified challenge), or None."""
+    sig = SIGNATURES.get(intent_id)
+    return sig["hash"] if sig else None
 
 
 # ---------- tamper test
