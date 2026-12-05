@@ -9,6 +9,7 @@ teammates call it on every state change.
 """
 import json
 import os
+import sys
 import threading
 import time
 import uuid
@@ -297,6 +298,12 @@ def demo_reset(clear: tuple[str, ...] = ()) -> dict:
            "cleared": {c: s.clear_docs(c) for c in clear}}
     out["ledger_restored"] = repair()["restored"] if _tamper_backup else []
     return out
+
+
+def verify_payment(intent_id: str) -> Optional[dict]:
+    """GET /verify/{intent_id}: why this money moved, and the checks (see receipt.py)."""
+    from server.ledger import receipt
+    return receipt.receipt(sys.modules[__name__], intent_id)
 
 
 # ---------- checkpoints

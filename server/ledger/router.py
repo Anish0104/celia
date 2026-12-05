@@ -70,6 +70,18 @@ def guards_check():
     return api.guards()
 
 
+@router.get("/verify/{intent_id}")
+def verify_payment(intent_id: str):
+    """Why did this money move? Payment -> signed approval -> intent -> decision -> news -> email,
+    from one MongoDB aggregation, with recomputed checks (terms_match, chain_ok, checkpoint_sig_ok)."""
+    if mocked("ledger"):
+        raise HTTPException(501, "the receipt needs the real ledger (MOCK_LEDGER=0)")
+    r = api.verify_payment(intent_id)
+    if r is None:
+        raise HTTPException(404, f"no ledger events for {intent_id}")
+    return r
+
+
 @router.post("/ledger/repair")
 def repair():
     """Demo only: undo /ledger/tamper so the next rehearsal starts green."""
