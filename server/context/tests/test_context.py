@@ -24,8 +24,8 @@ class FakeHTTP:
     def __init__(self, payload=None, status=200):
         self.payload, self.status, self.calls = payload or web(), status, []
 
-    def __call__(self, url, headers=None, json=None, timeout=None):
-        self.calls.append({"url": url, "headers": headers, "json": json})
+    def __call__(self, url, headers=None, json=None, params=None, timeout=None):
+        self.calls.append({"url": url, "headers": headers, "json": json, "params": params})
         outer = self
 
         class R:
@@ -49,6 +49,7 @@ def env(monkeypatch):
     monkeypatch.setattr(news, "_cache", {})
     http = FakeHTTP()
     monkeypatch.setattr(news.httpx, "post", http)
+    monkeypatch.setattr(news.httpx, "get", FakeHTTP(status=599))  # GET fallback off unless a test turns it on
     log, stored = [], []
     monkeypatch.setattr(events, "log_event", lambda type, case_id, actor, payload: log.append((type, payload)))
     monkeypatch.setattr(events, "insert_news", lambda doc: stored.append(doc))
@@ -75,7 +76,26 @@ def test_fallback_when_key_missing(env, monkeypatch):
 def test_fallback_when_you_com_fails(env, monkeypatch):
     monkeypatch.setattr(news.httpx, "post", FakeHTTP(status=500))
     ctx = api.enrich(CASE)["context"]
-    assert ctx["news_source"] == "fixture" and "You.com search failed" in fallbacks(env["log"])["you.com"]
+    reason = fallbacks(env["log"])["you.com"]
+    assert ctx["news_source"] == "fixture" and "You.com search failed" in reason
+    assert "POST:" in reason and "GET:" in reason  # both endpoints tried
+
+
+def test_get_endpoint_used_when_post_fails(env, monkeypatch):
+    monkeypatch.setattr(news.httpx, "post", FakeHTTP(status=500))
+    get = FakeHTTP(payload={"results": {"news": web(4)["results"]["web"]}})
+    monkeypatch.setattr(news.httpx, "get", get)
+    ctx = api.enrich(CASE)["context"]
+    assert ctx["news_source"] == "you.com" and len(ctx["news"]) == 3
+    assert get.calls[0]["url"] == "https://api.you.com/v1/search"
+    assert get.calls[0]["headers"] == {"X-API-Key": "test-key"}
+    assert get.calls[0]["params"]["query"].startswith("office supplies industry demand ")
+    assert news.last_endpoint["used"] == "GET api.you.com/v1/search"
+
+
+def test_legacy_hits_shape_is_read():
+    assert news._items({"hits": [{"title": "T", "url": "https://x", "age": "2026-12-01"}]}) == [
+        {"title": "T", "url": "https://x", "published": "2026-12-01"}]
 
 
 def test_fallback_when_no_results(env, monkeypatch):
