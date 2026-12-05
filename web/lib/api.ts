@@ -18,6 +18,13 @@ function fixtureFor(method: string, path: string): string | undefined {
   return undefined;
 }
 
+/** The JSON body, or null for 204/205 or an empty body (GET /call/latest answers 204 when there is no call). */
+async function body<T>(r: Response): Promise<T> {
+  if (r.status === 204 || r.status === 205) return null as T;
+  const text = await r.text();
+  return (text.trim() ? JSON.parse(text) : null) as T;
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
@@ -28,7 +35,7 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
     const name = fixtureFor(method, path);
     if (!name) throw new Error(`No fixture for ${method} ${path}`);
     const r = await fetch(`/fixtures/${name}.json`);
-    return r.json();
+    return body<T>(r);
   }
   const headers: Record<string, string> = { "ngrok-skip-browser-warning": "true" }; // skip ngrok's HTML interstitial
   if (init.body) headers["Content-Type"] = "application/json";
@@ -42,7 +49,7 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
     try { const j = await r.json(); detail = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail ?? j); } catch {}
     throw new ApiError(r.status, `${method} ${path} -> ${r.status}${detail ? `: ${detail}` : ""}`);
   }
-  return r.json();
+  return body<T>(r);
 }
 
 /** multipart POST (e.g. a check image to /call/scan); real backend only */
@@ -53,7 +60,7 @@ export async function apiForm<T = any>(path: string, form: FormData): Promise<T>
     try { const j = await r.json(); detail = JSON.stringify(j.detail ?? j); } catch {}
     throw new ApiError(r.status, `POST ${path} -> ${r.status}${detail ? `: ${detail}` : ""}`);
   }
-  return r.json();
+  return body<T>(r);
 }
 
 /** Server-sent events (GET /events/stream); null in fixture mode */
