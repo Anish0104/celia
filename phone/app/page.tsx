@@ -5,6 +5,7 @@ import { getTrust, listIntents } from "./_lib/client";
 import { usd } from "./_lib/format";
 import type { ContextItem, Intent, Trust } from "./_lib/types";
 import { usePoll, useScreenContext } from "./_ui/AppShell";
+import Guide from "./_ui/Guide";
 import { greeting, InboxView, kindText, statusText } from "./_views/views";
 
 // /: the inbox. Polls every 2 s.
@@ -28,5 +29,6 @@ export default function Inbox() {
       source: "screen" as const, ref: { kind: "intent", id: i.intent_id } })),
   ];
   useScreenContext("inbox", items);
-  return <InboxView intents={intents} trust={trust} hello={hello} updatedAgo={at === null ? null : Math.max(0, Math.round((now - at) / 1000))} />;
+  const waiting = intents.filter((i) => i.status === "needs_approval" || i.status === "pending").length;
+  return <InboxView intents={intents} trust={trust} hello={hello} guide={<Guide waiting={waiting} />} updatedAgo={at === null ? null : Math.max(0, Math.round((now - at) / 1000))} />;
 }

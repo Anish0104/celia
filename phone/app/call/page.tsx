@@ -5,6 +5,8 @@ import { callMood, flagRows, outcomeRows } from "@/lib/callText";
 import { startFallback, type FallbackCall } from "@/lib/fallbackVoice";
 import { startLive, type LiveCall, type Speaker } from "@/lib/live";
 import { toDesign } from "@/lib/celia";
+import { checkHealth, mockForced, setMock } from "../_lib/client";
+import { LinkButton } from "../_ui/Button";
 import Button from "../_ui/Button";
 import Celia from "../_ui/Celia";
 import { Camera, Mic } from "../_ui/Icons";
@@ -30,6 +32,12 @@ export default function CallPage() {
   const live = useRef<LiveCall | null>(null);
   const fb = useRef<FallbackCall | null>(null);
   const idRef = useRef<string | null>(null);
+  // the call needs the real backend (it holds the Gemini key): find out before offering the mic
+  const [avail, setAvail] = useState<"checking" | "ok" | "demo" | "offline">("checking");
+  const [backendUp, setBackendUp] = useState(false);
+  useEffect(() => {
+    checkHealth().then((up) => { setBackendUp(up); setAvail(MOCK || mockForced() ? "demo" : up ? "ok" : "offline"); });
+  }, []);
 
   const refresh = useCallback(async () => {
     if (!idRef.current) return;
@@ -87,7 +95,7 @@ export default function CallPage() {
         goFallback(call_id, String(e?.message || e).slice(0, 120));
       }
     } catch (e: any) {
-      setError(String(e?.message || e)); setStatus("idle");
+      setError(`Couldn't start the call. The backend said: ${String(e?.message || e).slice(0, 160)}`); setStatus("idle");
     }
   };
 
@@ -116,17 +124,28 @@ export default function CallPage() {
     await fb.current?.afterScan(out);
   };
 
-  const say = status === "idle" ? { mood: "sleepy" as const, line: "Tap the mic to take Acme's call." }
+  const say = status === "idle" ? { mood: "sleepy" as const, line: "Tap the mic to take Acme's call.",
+      sub: "You play Acme, calling about invoice INV-4471. Talk to Celia like a customer would. She checks what you say, and can read a check you hold up to the camera." }
     : status === "connecting" ? { mood: "thinking" as const, line: "Connecting…" }
     : callMood(state, running);
   const rows = [...flagRows(state), ...outcomeRows(state)];
 
-  if (MOCK) {
+  if (avail === "checking") {
+    return <div className="scr" style={{ textAlign: "center" }}><p className="muted mt32" aria-live="polite">Checking the line…</p></div>;
+  }
+  if (avail !== "ok") {
+    const demo = avail === "demo";
     return (
       <div className="scr" style={{ textAlign: "center" }}>
-        <div className="mt32" style={{ display: "flex", justifyContent: "center" }}><Celia mood="idle" size={88} /></div>
-        <h1 className="title mt24">The call needs the backend</h1>
-        <p className="muted mt8">Set NEXT_PUBLIC_MOCK=0 and start the backend.</p>
+        <div className="mt32" style={{ display: "flex", justifyContent: "center" }}><Celia mood="sleep" size={88} /></div>
+        <h1 className="title mt24">{demo ? "Calls don't run in demo mode" : "Celia can't take calls right now"}</h1>
+        <p className="muted mt8">In a call, Celia answers Acme by voice, checks what they say against the records, and can read a check held up to the camera.
+          {demo ? " That needs the live backend, so it doesn't run on demo data." : " The backend isn't answering, so there's no line to take the call on."}</p>
+        {demo && backendUp && <button type="button" className="btn mt24" onClick={() => { setMock(false); window.location.reload(); }}>Switch to live mode</button>}
+        <LinkButton variant={demo && backendUp ? "out" : undefined} className="mt12" href="/">Back to inbox</LinkButton>
+        <p className="muted mt24" style={{ textAlign: "left", fontSize: 13 }}>For whoever runs the demo: start the backend from the celia folder with
+          <code className="mono" style={{ display: "block", margin: "6px 0", color: "#1D1D1F", userSelect: "all" }}>uvicorn server.main:app --port 8000</code>
+          It needs GEMINI_API_KEY in .env.{demo ? " Then switch to live mode here." : " Then reload this page."}</p>
       </div>
     );
   }
