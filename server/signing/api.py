@@ -2,6 +2,18 @@
 from shared.config import mocked
 from server.common import todo
 
+# In-memory intent store, keyed by intent_id. Insertion order = creation order.
+# create_intent() must add each new intent here.
+INTENTS: dict[str, dict] = {}
+
+
+def latest_pending() -> dict | None:
+    """Newest intent whose status is still pending, or None."""
+    for intent in reversed(list(INTENTS.values())):
+        if intent.get("status") == "pending":
+            return intent
+    return None
+
 
 def create_intent(decision_id: str, idea_id: str) -> dict:
     todo("Anish", "build terms from the Decision, canonical JSON, sha256, status pending")

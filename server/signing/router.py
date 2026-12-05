@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from server.common import mock_or
@@ -34,6 +34,19 @@ def register_verify(body: dict):
 @router.post("/intents")
 def create_intent(body: IntentIn):
     return mock_or("signing", "intent", api.create_intent, body.decision_id, body.idea_id)
+
+
+def _latest_pending() -> dict:
+    intent = api.latest_pending()
+    if intent is None:
+        raise HTTPException(status_code=404, detail="no pending intent")
+    return intent
+
+
+@router.get("/intents/latest")
+def latest_pending():
+    """Newest pending intent, polled by the phone page /approve/latest."""
+    return mock_or("signing", "intent", _latest_pending)
 
 
 @router.get("/intents/{intent_id}/sign-options")
