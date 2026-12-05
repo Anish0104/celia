@@ -49,6 +49,7 @@ APP_ROLE = {
         {"collection": "news", "actions": ["find", "insert", "update", "remove", "changeStream"]},
         {"collection": "decisions", "actions": ["find", "insert", "update", "remove"]},
         {"collection": "open_cases", "actions": ["find", "insert", "update", "remove"]},
+        {"collection": "watchers", "actions": ["find", "insert", "update"]},
     ],
 }
 

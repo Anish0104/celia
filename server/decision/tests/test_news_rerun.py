@@ -35,7 +35,9 @@ def test_news_changes_the_decision(real):
     after = real.decide(c, as_of=date(2026, 12, 5), news=[LAYOFFS])
     assert before["winner_id"] == "idea_plan3" and not before["risk_signals"]
     assert after["risk_signals"][0]["matched"] == "layoffs" and after["p_default_levels"] == [0.06, 0.15, 0.3]
-    assert after["abstain"] and "flips with default risk" in after["abstain_reason"]
+    assert after["abstain"] and after["abstain_kind"] == "flips_with_risk"
+    assert after["abstain_reason"] == ("Acme Corp's news makes this a close call. The payment plan is safer "
+                                       "if they survive; the discount is safer if they don't.")
     assert "raised the default-risk range" in after["explanation"]
 
 

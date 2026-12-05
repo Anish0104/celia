@@ -105,6 +105,15 @@ def _pay_interval(scorer: W.Scorer, idea: dict, worlds: list[dict], as_of: date,
             "coverage": float((conformal or {}).get("target", 0.8)), "method": method}
 
 
+SHORT = {"payment_plan": "the payment plan", "discount": "the discount", "wait": "waiting",
+         "collections": "collections", "refund_or_credit": "the credit"}
+
+
+def _short(idea: dict, cap: bool = False) -> str:
+    t = SHORT.get(idea["type"], idea["label"].lower())
+    return t[0].upper() + t[1:] if cap else t
+
+
 def _explanation(ideas_by_id: dict, winner_id, abstain_reason, kq, n_worlds: int, case: dict,
                  signals: Optional[list] = None, levels: Optional[list] = None) -> str:
     """Template with the numbers already in it (Gemini may reword it later, never the numbers)."""
@@ -115,12 +124,14 @@ def _explanation(ideas_by_id: dict, winner_id, abstain_reason, kq, n_worlds: int
         text = (f"{w['label']} has the smallest worst-case regret ({_usd(s['max_regret_cents'])}) across "
                 f"{n_worlds} worlds. It recovers {_usd(s['recovered_mean_cents'])} on average, and at least "
                 f"{_usd(s['recovered_p10_cents'])} in 9 out of 10 futures.")
+        if kq and kq.get("assumption") == "p_default":
+            a, b = ideas_by_id[kq["if_yes"]]["label"], ideas_by_id[kq["if_no"]]["label"]
+            text += (f" If {name}'s default risk is under {kq['flips_at']:.0%}, {a.lower()} is best; "
+                     f"above that, {b.lower()}.")
     else:
-        text = f"I'm not sure, so you decide: {abstain_reason}."
-    if kq and kq.get("assumption") == "p_default":
-        a, b = ideas_by_id[kq["if_yes"]]["label"], ideas_by_id[kq["if_no"]]["label"]
-        text += (f" If {name}'s default risk is under {kq['flips_at']:.0%}, {a.lower()} is best; "
-                 f"above that, {b.lower()}.")
+        text = f"I'm not sure. {abstain_reason}"
+        if kq and kq.get("assumption") == "p_default":
+            text += f" The tipping point is about {kq['flips_at']:.0%} default risk."
     if signals:
         text += (f" News (\"{signals[-1]['title']}\") raised the default-risk range I consider to "
                  f"{min(levels):.0%}-{max(levels):.0%}.")
@@ -172,12 +183,14 @@ def decide(case: dict, assumptions: Optional[dict] = None, fast: bool = False,
                        "max_regret_cents": int(round(max_regret[k])) if np.isfinite(max_regret[k]) else 0,
                        "pay_interval": _pay_interval(scorer, idea, worlds, as_of, (params or {}).get("conformal"))}
 
-    # ---- abstain rules
+    # ---- abstain rules (plain words for the screen; abstain_kind is the stable machine-readable form)
     ids = [i["idea_id"] for i in ideas]
-    abstain_reason, slider_winner = None, None
+    name = (case.get("customer") or {}).get("name") or "the customer"
+    abstain_reason, abstain_kind, slider_winner = None, None, None
     base_win = W.winner_for(scorer, allowed, default_worlds) if over else win
     if win is None:
-        abstain_reason = "no idea passes the rules"
+        abstain_kind = "no_allowed_idea"
+        abstain_reason = "None of the options pass the rules, so a person needs to handle this."
     else:
         ok = [k for k in range(len(ideas)) if allowed[k]]
         ranked = sorted(ok, key=lambda k: max_regret[k])
@@ -186,18 +199,21 @@ def decide(case: dict, assumptions: Optional[dict] = None, fast: bool = False,
         flip_ids = [w for w in dict.fromkeys(per_p.values()) if w is not None]
         if over and base_win is not None and win != base_win:
             slider_winner = ids[win]
-            abstain_reason = (f"winner flips between worlds ({ideas[base_win]['label'].lower()} under the "
-                              f"default assumptions, {ideas[win]['label'].lower()} under yours)")
+            abstain_kind = "slider_flip"
+            abstain_reason = (f"With your risk setting this is a close call. {_short(ideas[base_win], True)} is "
+                              f"safer if {name} survives; {_short(ideas[win])} is safer if they don't.")
         elif len(flip_ids) > 1:
-            lo_p, hi_p = min(per_p), max(per_p)
-            abstain_reason = (f"winner flips with default risk ({ideas[per_p[lo_p]]['label'].lower()} at "
-                              f"{lo_p:.0%}, {ideas[per_p[hi_p]]['label'].lower()} at {hi_p:.0%})")
+            a, b = ideas[per_p[min(per_p)]], ideas[per_p[max(per_p)]]
+            abstain_kind = "flips_with_risk"
+            lead = f"{name}'s news makes this a close call." if signals else "This is a close call."
+            abstain_reason = (f"{lead} {_short(a, True)} is safer if they survive; "
+                              f"{_short(b)} is safer if they don't.")
         elif len(ranked) > 1 and max_regret[ranked[1]] - max_regret[ranked[0]] < A.ABSTAIN_GAP_CENTS:
-            abstain_reason = (f"top-2 regret within $1,000 ({ideas[ranked[0]]['label']} vs "
-                              f"{ideas[ranked[1]]['label']})")
+            abstain_kind = "near_tie"
+            abstain_reason = (f"{_short(ideas[ranked[0]], True)} and {_short(ideas[ranked[1]])} come out "
+                              f"within $1,000 of each other, so it's your call.")
 
     kq = W.key_question(scorer, allowed, {k: v for k, v in over.items() if k != "p_default"})
-    name = (case.get("customer") or {}).get("name") or "the customer"
     if kq:
         kq["text"] = KQ_TEMPLATES[kq["assumption"]].format(name=name)
         kq["text_source"] = "template"
@@ -224,12 +240,12 @@ def decide(case: dict, assumptions: Optional[dict] = None, fast: bool = False,
         "model_version": mdl.version, "model_label": mdl.label,
         "n_futures": n, "n_worlds": len(worlds),
         "ideas": ideas, "winner_id": winner_id, "abstain": abstain, "abstain_reason": abstain_reason,
+        "abstain_kind": abstain_kind,
         "explanation": _explanation(by_id, winner_id, abstain_reason, kq, len(worlds), case, signals, levels),
         "customer_id": customer_id, "risk_signals": signals, "p_default_levels": levels,
         "key_question": kq, "trust": trust_check, "futures_preview": preview,
         "assumptions": over, "worlds": worlds, "preview_world": shown,
         "slider_winner_id": slider_winner,
-        "suggested_id": next((i["idea_id"] for i in ideas if i["policy"].get("allowed")), None) if abstain else None,
         "as_of": as_of.isoformat(),
     }
     if log:
@@ -243,7 +259,8 @@ def decide(case: dict, assumptions: Optional[dict] = None, fast: bool = False,
                           "results": {i["idea_id"]: i["policy"].get("allowed") for i in ideas}})
         ledger.log_event("decision_made", decision["case_id"], ACTOR,
                          {"decision_id": decision["decision_id"], "winner_id": winner_id, "abstain": abstain,
-                          "abstain_reason": abstain_reason, "model_version": mdl.version,
+                          "abstain_reason": abstain_reason, "abstain_kind": abstain_kind,
+                          "model_version": mdl.version,
                           "n_futures": n, "n_worlds": len(worlds), "assumptions": over})
         if trust_check["needs_human"]:
             ledger.log_event("human_asked", decision["case_id"], ACTOR,

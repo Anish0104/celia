@@ -9,6 +9,7 @@ teammates call it on every state change.
 """
 import json
 import os
+import sys
 import threading
 import time
 import uuid
@@ -210,14 +211,53 @@ def news_for(customer_id: Optional[str]) -> list[dict]:
         return []
 
 
-def watch_news(callback, stop: threading.Event, poll_seconds: float = 1.0) -> str:
-    """Call callback(doc) for each news document inserted from now on, until `stop` is set.
-    MongoDB: a change stream on `news`. Otherwise (or if the stream fails): poll every second.
+WATCHERS = "watchers"  # where the news watcher keeps its place (resume token / processed news)
+
+
+def _news_key(doc: dict) -> str:
+    return f"{doc.get('url') or ''}|{doc.get('title') or ''}|{doc.get('inserted_at') or ''}"
+
+
+def _load_place(name: str) -> dict:
+    try:
+        return store().get_doc(WATCHERS, name) or {}
+    except Exception:  # noqa: BLE001 - no permission yet (role row missing): start from now
+        return {}
+
+
+def _save_place(name: str, place: dict) -> bool:
+    try:
+        store().put_doc(WATCHERS, name, chain.clean({**place, "saved_at": _now()}))
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def watch_news(callback, stop: threading.Event, poll_seconds: float = 1.0, name: str = "news") -> str:
+    """Call callback(doc) for each news document inserted, until `stop` is set. Keeps its place in the
+    `watchers` collection, so after a restart it continues where it stopped (nothing missed):
+    MongoDB: a change stream on `news` resumed from the saved resume token.
+    Otherwise (or if the stream fails): polling, resumed from the saved set of processed news.
     Returns how it watched ("change_stream" or "polling")."""
     s = store()
     if s.name == "mongodb":
+        place = _load_place(name)
+        token = place.get("resume_token")
+        pipeline = [{"$match": {"operationType": "insert"}}]
         try:
-            with s.db.news.watch([{"$match": {"operationType": "insert"}}], max_await_time_ms=1000) as cs:
+            try:
+                cs = s.db.news.watch(pipeline, max_await_time_ms=1000, resume_after=token) if token \
+                    else s.db.news.watch(pipeline, max_await_time_ms=1000)
+            except Exception as e:  # noqa: BLE001 - token too old (oplog rolled over): start from now
+                if not token:
+                    raise
+                _log("fallback_used", None, ACTOR, {"component": "news_resume_token", "fallback_used": True,
+                                                    "reason": f"{e.__class__.__name__}: {e}"[:300],
+                                                    "now_using": "change stream from now"})
+                cs = s.db.news.watch(pipeline, max_await_time_ms=1000)
+            with cs:
+                if not token:  # remember where "now" is, so a restart before any news still resumes
+                    _save_place(name, {"resume_token": cs.resume_token, "mode": "change_stream"})
                 while not stop.is_set():
                     change = cs.try_next()
                     if change is None:
@@ -225,17 +265,26 @@ def watch_news(callback, stop: threading.Event, poll_seconds: float = 1.0) -> st
                     doc = dict(change.get("fullDocument") or {})
                     doc.pop("_id", None)
                     callback(doc)
+                    _save_place(name, {"resume_token": cs.resume_token, "mode": "change_stream"})
             return "change_stream"
         except Exception as e:  # noqa: BLE001 - M0 without change streams, network blips
             _log("fallback_used", None, ACTOR, {"component": "news_change_stream", "fallback_used": True,
                                                 "reason": f"{e.__class__.__name__}: {e}"[:300],
                                                 "now_using": "polling"})
-    seen = len(s.news())
+    place = _load_place(name)
+    order = list(place.get("processed") or [])
+    if not order:  # first run: start from now
+        order = [_news_key(d) for d in store().news()]
+        _save_place(name, {"processed": order[-500:], "mode": "polling"})
+    done = set(order)
     while not stop.wait(poll_seconds):
-        docs = store().news()
-        for doc in docs[seen:]:
+        new = [d for d in store().news() if _news_key(d) not in done]
+        for doc in new:
             callback(doc)
-        seen = len(docs)
+            done.add(_news_key(doc))
+            order.append(_news_key(doc))
+        if new:
+            _save_place(name, {"processed": order[-500:], "mode": "polling"})
     return "polling"
 
 
@@ -248,7 +297,95 @@ def demo_reset(clear: tuple[str, ...] = ()) -> dict:
     out = {"ok": True, "illustrative_news_removed": s.delete_news("illustrative"),
            "cleared": {c: s.clear_docs(c) for c in clear}}
     out["ledger_restored"] = repair()["restored"] if _tamper_backup else []
+    try:
+        out["payees_reseeded"] = payees_reseed()
+    except Exception as e:  # noqa: BLE001 - registry not set up yet
+        out["payees_reseeded"] = f"skipped: {type(e).__name__}"
     return out
+
+
+# ---------- encrypted payee registry (payees.py)
+
+_payee_regs: dict = {}
+
+
+def payee_registry(admin: bool = False):
+    """App registry (reads) or admin registry (seed / register). Encrypted on MongoDB, keyed hashes
+    locally. None when there is no PAYEE_MASTER_KEY on MongoDB (run setup_payees)."""
+    from server.ledger import payees as P
+    s = store()
+    if s.name == "mongodb":
+        key = P.master_key()
+        if key is None:
+            return None
+        uri = (os.getenv("MONGODB_ADMIN_URI") if admin else None) or os.getenv("MONGODB_URI", "")
+        k = ("admin" if admin else "app", uri)
+        if k not in _payee_regs:
+            _payee_regs[k] = P.MongoRegistry(uri.strip(), key)
+        return _payee_regs[k]
+    from server.ledger.store import state_dir
+    kf = state_dir() / "payee_dev_key"
+    if not kf.exists():
+        kf.write_bytes(os.urandom(96))
+    key = P.master_key() or kf.read_bytes()
+    reg = P.LocalRegistry(key, state_dir() / "payees.json")
+    if reg.record(P.SEED[0]["customer_id"]) is None:
+        P.seed(reg)
+    return reg
+
+
+def payee_check(customer_id: str, account_number: str, routing: str, payee_name: Optional[str] = None) -> dict:
+    """Is this the bank account we verified for this customer? Logs payee_check (last 4 digits only)."""
+    from server.ledger import payees as P
+    reg = payee_registry()
+    if reg is None:
+        raise RuntimeError("payee registry not set up: run python -m server.ledger.setup_payees")
+    record = reg.record(customer_id)
+    matched = bool(record) and reg.matches(customer_id, account_number, routing)
+    out = {**P.status_for(record, matched), "customer_id": customer_id, "mode": reg.mode,
+           "account_last4": P.last4(account_number),
+           "on_file": {"payee_name": record.get("payee_name"), "account_last4": record.get("account_last4"),
+                       "verified_at": record.get("verified_at"), "changed_at": record.get("changed_at")}
+           if record else None}
+    log_event("payee_check", None, ACTOR, {"customer_id": customer_id, "status": out["status"],
+                                           "match": out["match"], "account_last4": out["account_last4"],
+                                           "payee_name": payee_name, "mode": reg.mode,
+                                           "cooling_off_until": out["cooling_off_until"]})
+    return out
+
+
+def payee_register(customer_id: str, payee_name: str, account_number: str, routing: str) -> dict:
+    """DEMO: record a new or changed account (admin). It starts a 72-hour cooling-off period."""
+    from server.ledger import payees as P
+    reg = payee_registry(admin=True)
+    if reg is None:
+        raise RuntimeError("payee registry not set up: run python -m server.ledger.setup_payees")
+    reg.put(customer_id, payee_name, account_number, routing, P._now(), None, "demo change")
+    log_event("payee_changed", None, ACTOR, {"customer_id": customer_id, "account_last4": P.last4(account_number),
+                                             "cooling_off_hours": P.COOLING_OFF_HOURS})
+    return {"ok": True, "customer_id": customer_id, "account_last4": P.last4(account_number),
+            "status": "cooling_off"}
+
+
+def payees_raw() -> dict:
+    reg = payee_registry()
+    if reg is None:
+        raise RuntimeError("payee registry not set up: run python -m server.ledger.setup_payees")
+    return {"mode": reg.mode, "collection": "payees", "documents": reg.raw(),
+            "note": "read straight from the database without the encryption key"
+            if reg.mode != "local_hmac" else "local mode: keyed hashes (no MongoDB)"}
+
+
+def payees_reseed() -> int:
+    from server.ledger import payees as P
+    reg = payee_registry(admin=True)
+    return P.seed(reg) if reg is not None else 0
+
+
+def verify_payment(intent_id: str) -> Optional[dict]:
+    """GET /verify/{intent_id}: why this money moved, and the checks (see receipt.py)."""
+    from server.ledger import receipt
+    return receipt.receipt(sys.modules[__name__], intent_id)
 
 
 # ---------- checkpoints
