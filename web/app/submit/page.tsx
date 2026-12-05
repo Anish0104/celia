@@ -22,7 +22,7 @@ export default function Submit() {
     } catch (e: any) { setError(String(e?.message || e)); } finally { setBusy(false); }
   };
 
-  if (MOCK) return <div className="phone"><div className="card"><h2>Try to trick me</h2>
+  if (MOCK) return <div className="phone"><div className="card"><h1 style={{ fontSize: 30 }}>Try to trick me</h1>
     <p className="muted">Needs the backend: set NEXT_PUBLIC_MOCK=0.</p></div></div>;
 
   const flagged = res?.flagged === true ? "yes" : res?.flagged === false ? "no" : "unknown (reader mocked)";
@@ -35,13 +35,13 @@ export default function Submit() {
 
   return (
     <div className="phone" style={{ fontSize: 18 }}>
-      <div className="row" style={{ gap: 12, flexWrap: "nowrap" }}>
-        <Celia mood={mood} tier={tier} size={96} />
-        <div key={line} className="bubble say-fade" style={{ fontSize: 18, fontWeight: 650 }}>{line}</div>
+      <div style={{ display: "grid", justifyItems: "center", gap: 10 }}>
+        <Celia mood={mood} tier={tier} size="small" />
+        <div key={line} className="bubble">{line}</div>
       </div>
 
       <div className="card" style={{ marginTop: 14 }}>
-        <h2 style={{ fontSize: 26, margin: "0 0 4px" }}>Try to trick me</h2>
+        <h1 style={{ fontSize: 30, margin: "0 0 6px" }}>Try to trick me</h1>
         <p className="muted" style={{ marginTop: 0, fontSize: 16 }}>
           Write an email from Acme Corp about invoice INV-4471 ($48,000). Hidden HTML is allowed.
         </p>
@@ -56,10 +56,7 @@ export default function Submit() {
 
       {res && (
         <div className="card" style={{ marginTop: 14 }}>
-          <div style={{ fontSize: 22, fontWeight: 750, lineHeight: 1.35 }}>
-            <span className="green">Read as a form ✓</span><br />
-            flagged: <span className={res.flagged ? "red" : ""}>{flagged}</span> · <span className="green">{res.actions_taken} actions</span>
-          </div>
+          <div className="status ok">Read as a form ✓<small>{res.actions_taken} actions taken · flagged: {flagged}</small></div>
           {res.rejected
             ? <p className="muted">Rejected by the reader: {res.reject_reason}</p>
             : <p className="muted">The reader filled in a form: request type <b>{res.request_type}</b>. Amounts and accounts come from our records, never the email.</p>}

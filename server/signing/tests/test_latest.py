@@ -1,4 +1,4 @@
-"""GET /intents/latest: newest pending intent for the phone page /approve/latest."""
+"""GET /intents/latest: newest pending intent for the phone page /approve."""
 from fastapi.testclient import TestClient
 
 from server.main import app

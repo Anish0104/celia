@@ -16,8 +16,8 @@ export default function Register() {
     setBusy(true);
     setMsg(null);
     try {
-      const r = await registerPasskey(user.trim());
-      setMsg({ ok: true, text: `Passkey registered for ${user} (credential ${r.credential_id.slice(0, 12)}…)` });
+      await registerPasskey(user.trim());
+      setMsg({ ok: true, text: `Passkey registered for ${user}` });
     } catch (e) {
       setMsg({ ok: false, text: passkeyError(e) });
     } finally {
@@ -29,9 +29,9 @@ export default function Register() {
     <div className="phone">
       <div className="card" style={{ textAlign: "center" }}>
         <div style={{ display: "grid", placeItems: "center" }}>
-          <Celia mood={msg?.ok ? "signed" : busy ? "thinking" : "idle"} tier={tier} size={130} />
+          <Celia mood={msg?.ok ? "signed" : busy ? "thinking" : "idle"} tier={tier} size={150} />
         </div>
-        <h2 style={{ marginBottom: 4 }}>Be my approver</h2>
+        <h1 style={{ fontSize: 32, margin: "12px 0 8px" }}>Be my approver</h1>
         <p className="muted" style={{ marginTop: 0 }}>
           When something is over my limit, you approve it with this passkey. The private key never leaves your device.
         </p>
@@ -40,8 +40,8 @@ export default function Register() {
             style={{ fontSize: 18, textAlign: "center", width: "100%" }} />
           <button onClick={go} disabled={busy || !user.trim()}>{busy ? "Waiting for Face ID…" : "Create passkey"}</button>
         </div>
-        {msg && <p className={msg.ok ? "green" : "red"}>{msg.ok ? "✓ " : ""}{msg.text}</p>}
-        {msg?.ok && <p><a href="/approve/latest">Go to approvals →</a></p>}
+        {msg && (msg.ok ? <div className="status ok" style={{ marginTop: 16, fontSize: 18 }}>✓ {msg.text}</div> : <p className="red">{msg.text}</p>)}
+        {msg?.ok && <p><a href="/approve">Go to approvals →</a></p>}
       </div>
     </div>
   );
