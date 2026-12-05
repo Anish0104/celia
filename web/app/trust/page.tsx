@@ -158,7 +158,7 @@ export default function TrustReplay() {
         </div>
       </div>
       {seedNote && <p className="amber" style={{ fontSize: 15 }}>{seedNote}</p>}
-      {answer && <p className="muted" style={{ fontSize: 16 }}>{answer}</p>}
+      {answer && !thanked && <p className="muted" style={{ fontSize: 16 }}>{answer}</p>}
 
       {missStep && (
         <div className="flash bad" style={{ margin: "14px 0", fontSize: 26 }}>
