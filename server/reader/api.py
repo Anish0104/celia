@@ -125,8 +125,10 @@ def quarantine_read(raw_text: str) -> dict:
     visible, hidden = H.split(raw_text)
     form, fallbacks = X.extract(visible)
     extractor = form.pop("_extractor", "regex")
+    sandbox = form.pop("_sandbox", None)
     flags = build_flags(visible, hidden, form["suspicious_spans"])
-    return {"form": form, "flags": flags, "hidden": hidden, "extractor": extractor, "fallbacks": fallbacks}
+    return {"form": form, "flags": flags, "hidden": hidden, "extractor": extractor, "sandbox": sandbox,
+            "fallbacks": fallbacks}
 
 
 def _from_invoice(invoice_id: str | None, case_tag: str | None = None) -> dict:
@@ -187,12 +189,14 @@ def _from_email(channel: str, raw_text: str, case_id: str | None, case_tag: str 
     # the record always wins, whatever the email said
     case["customer"], case["invoice"] = rec["customer"], rec["invoice"]
     case["reader"] = {"extractor": q["extractor"], "hidden_spans": len(q["hidden"])}
+    if q.get("sandbox"):
+        case["reader"]["sandbox"] = q["sandbox"]
 
     case = _enrich(case)
     _save(case)
     new_flags = [f for f in case["flags"] if not existing or f not in existing["flags"]]
     _log_case(case, new_flags, {"attached": bool(existing), "extractor": q["extractor"],
-                                "hidden_spans": len(q["hidden"])})
+                                "sandbox": q.get("sandbox"), "hidden_spans": len(q["hidden"])})
     return case
 
 

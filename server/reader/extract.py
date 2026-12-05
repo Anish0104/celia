@@ -7,8 +7,9 @@ The form has exactly four fields, and nothing else can come out of extraction:
     suspicious_spans   exact quotes from the visible text
 
 Order of attempts:
-  1. Archil sandbox (no tools, network only to Gemini). Used when ARCHIL_API_KEY is set and the
-     Archil runner is wired; otherwise skipped with fallback_used.
+  1. Archil sandbox (server/reader/archil.py): a fresh microVM per email, no tools, egress limited to
+     Gemini where the Archil plan allows it. Used when ARCHIL_API_KEY is set; otherwise skipped with
+     fallback_used.
   2. Locked subprocess: a fresh Python process that gets only the visible text on stdin and only
      the Gemini key in its environment. It has no tools; it can only return the form.
   3. Regex extraction (pure code, same form) if Gemini is unavailable or its output is invalid.
@@ -21,6 +22,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+from server.reader import archil as _archil
 
 REQUEST_TYPES = ["more_time", "payment_plan", "dispute", "already_paid", "other"]
 SUMMARY_MAX = 140
@@ -139,13 +142,17 @@ RESPONSE_SCHEMA = {
 }
 
 
+def _models() -> list[str]:
+    return list(dict.fromkeys(m for m in (os.environ.get("READER_GEMINI_MODEL"), *DEFAULT_MODELS) if m))
+
+
 def _worker_main():
     """Entry point of the locked subprocess: stdin {"visible"} -> stdout form JSON."""
     visible = json.loads(sys.stdin.read())["visible"]
     from google import genai
     from google.genai import types
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"], http_options={"api_version": "v1beta"})
-    models = [m for m in (os.environ.get("READER_GEMINI_MODEL"), *DEFAULT_MODELS) if m]
+    models = _models()
     resp, last = None, None
     for model in dict.fromkeys(models):  # try in order; skip models this key cannot use
         try:
@@ -204,18 +211,33 @@ def extract(visible: str) -> tuple[dict, list[dict]]:
         return regex_extract(visible), [{"component": "reader.extract", "used": "regex",
                                          "reason": "GEMINI_API_KEY not set"}]
 
-    # Archil sandbox: not wired in this build; say so every time we skip it.
-    fallbacks.append({"component": "reader.sandbox", "used": "locked_subprocess",
-                      "reason": "Archil sandbox not configured; ran in a locked subprocess "
-                                "(no tools, only the Gemini key in its environment)"})
+    raw, sandbox = None, None
+    if _archil.configured() and not _live_blocked():
+        try:
+            raw, info = _archil.extract(PROMPT.replace("{email}", visible), RESPONSE_SCHEMA, _models())
+            sandbox = {"name": "archil", **info}
+            if not info["egress_restricted"]:
+                fallbacks.append({"component": "reader.sandbox.network", "used": "archil without egress policy",
+                                  "reason": "Archil network policies need a paid plan; the microVM has no tools "
+                                            "and is destroyed after the read"})
+        except Exception as e:  # noqa: BLE001 - Archil down or misconfigured: locked subprocess
+            fallbacks.append({"component": "reader.sandbox", "used": "locked_subprocess",
+                              "reason": f"archil failed: {type(e).__name__}: {str(e)[:200]}"})
+    else:
+        fallbacks.append({"component": "reader.sandbox", "used": "locked_subprocess",
+                          "reason": "Archil not configured (ARCHIL_API_KEY unset or READER_SANDBOX=subprocess)"
+                          if not _live_blocked() else "live calls are off under pytest"})
     try:
-        raw = _locked_subprocess(visible)
+        if raw is None:
+            raw = _locked_subprocess(visible)
+            sandbox = {"name": "locked_subprocess"}
         form = _clean_form(raw, visible)
         # the model may only be vaguer than the rules, never override a specific rule match
         rule_type = regex_extract(visible)["request"]["type"]
         if form["request"]["type"] == "other" and rule_type != "other":
             form["request"]["type"] = rule_type
         form["_extractor"] = "gemini"
+        form["_sandbox"] = sandbox
         return form, fallbacks
     except Exception as e:  # noqa: BLE001 - any failure falls back to the regex form
         fallbacks.append({"component": "reader.extract", "used": "regex",
