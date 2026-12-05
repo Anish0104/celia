@@ -89,3 +89,43 @@ a{color:#1D1D1F}
 .ticker .t{display:inline-flex;gap:28px;padding:9px 0;animation:tick 26s linear infinite;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:11px;letter-spacing:.06em}
 .up{color:#C6FF3D}.dn{color:#FF8A7A}
 .quip{font-size:15px;font-weight:500;line-height:1.35}
+
+/* word reveal + rings + fade-up */
+@keyframes ink{from{color:#C9C9CE}to{color:#1D1D1F}}
+.w{color:#C9C9CE;animation:ink .35s ease forwards}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.rg{fill:none;stroke-width:1;vector-effect:non-scaling-stroke}
+.rg.base{stroke:#C9C9CE}
+.rg.lit{stroke:#1D1D1F;stroke-dasharray:1;stroke-dashoffset:1;animation:draw .9s ease-out forwards}
+@keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.up12{opacity:0;animation:up .5s cubic-bezier(.22,.61,.36,1) forwards}
+.bracket{display:inline-block;position:relative;padding:0 22px 10px;font-size:13px;font-weight:600}
+.bracket::after{content:"";position:absolute;left:0;right:0;bottom:0;height:12px;border:1.5px solid #8E8E93;border-top:0}
+
+/* eye contact + blink */
+.follow .e{margin-left:calc(var(--ex,0) * .035em);margin-top:calc(var(--ey,0) * .03em)}
+.blinknow .e{transform:scaleY(.1)!important;animation:none!important}
+
+/* asleep */
+.m-sleep .e{height:.018em;top:49%;border-radius:.01em;animation:none}
+.m-sleep .e::after{display:none}
+.m-sleep .m{width:.08em;left:46%;transform:none}
+.m-sleep .b{animation-duration:5.5s}
+
+/* hold-to-wake ring (Face ID style) */
+@property --p{syntax:'<number>';inherits:false;initial-value:0}
+.holdring{position:absolute;inset:-16px;border-radius:50%;--p:0;
+  background:conic-gradient(#1D1D1F calc(var(--p) * 1%),rgba(0,0,0,.08) 0);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 3px));
+  mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 3px));pointer-events:none}
+.holdring.filling{animation:fill 1.2s linear forwards}
+@keyframes fill{to{--p:100}}
+.holdbtn{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:pointer}
+
+@media (prefers-reduced-motion: reduce){
+  .w{color:#1D1D1F;animation:none}
+  .up12{opacity:1;animation:none}
+  .rg.lit{stroke-dashoffset:0;animation:none}
+  .holdring.filling{animation:none;--p:100}
+  .follow .e{margin:0}
+}

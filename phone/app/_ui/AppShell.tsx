@@ -189,8 +189,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const label = alert ? "Celia needs you" : listening ? "Listening…" : phase === "reading" ? "Reading…"
     : phase === "answering" ? "Thinking…" : panelOpen ? `What I see · ${seen.length + app.length}`
     : notes.length ? `Celia · ${notes.length} message${notes.length > 1 ? "s" : ""} · tap to continue` : capsuleLine(allIntents);
-  // Celia is app-wide: the capsule is on every screen except full-page single tasks (register, control, the call)
-  const showCapsule = !!alert || !/^\/(register|control|call)(\/|$)/.test(path);
+  // Celia is app-wide: the capsule is on every screen except full-page single tasks (welcome, register, control, the call)
+  const showCapsule = !!alert || !/^\/(welcome|register|control|call)(\/|$)/.test(path);
   // the screen's default questions you haven't asked yet, topped up with the last answer's follow-ups
   const asked = new Set(notes.map((n) => n.q.toLowerCase()));
   const chips = [...DEFAULT_Q[screen ?? "inbox"], ...(note?.r.followups || [])]

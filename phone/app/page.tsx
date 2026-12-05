@@ -14,6 +14,12 @@ export default function Inbox() {
   const [at, setAt] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
   const [hello, setHello] = useState("Morning, CFO.");
+  // first launch: the entrance at /welcome, until it sets celia_onboarded
+  useEffect(() => {
+    let onboarded = true;
+    try { onboarded = localStorage.getItem("celia_onboarded") === "1"; } catch { /* private mode: skip it */ }
+    if (!onboarded) window.location.replace(`/welcome${window.location.search}`);
+  }, []);
   useEffect(() => { setHello(greeting()); const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   usePoll(async () => { const [i, t] = await Promise.all([listIntents(), getTrust()]); setIntents(i); setTrust(t); setAt(Date.now()); }, 2000);
   const items: ContextItem[] = [
