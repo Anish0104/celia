@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Next's gzip buffers the proxied event stream (/api/events/stream) until it closes; Vercel compresses at its edge anyway
+  compress: false,
   // the old separate pages are now sections of the one-page story
   async redirects() {
     return [
@@ -9,6 +11,11 @@ const nextConfig = {
       { source: "/twin", destination: "/#fool", permanent: false },
       { source: "/approve/latest", destination: "/approve", permanent: false },
     ];
+  },
+  // the browser reaches the backend through this origin: /api/x -> http://localhost:8000/x
+  // (streamed through, so Server-Sent Events from /api/events/stream arrive as they are sent)
+  async rewrites() {
+    return [{ source: "/api/:path*", destination: "http://localhost:8000/:path*" }];
   },
 };
 export default nextConfig;
