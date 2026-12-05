@@ -1,0 +1,28 @@
+{
+  "name": "celia-phone",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3002",
+    "build": "next build",
+    "start": "next start -p 3002",
+    "test": "node app/_tests/run.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^3.7.0",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@simplewebauthn/browser": "^13.1.0",
+    "framer-motion": "^12.43.0",
+    "next": "^15.5.29",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "three": "^0.181.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/three": "^0.181.0",
+    "typescript": "^5.6.0"
+  }
+}
