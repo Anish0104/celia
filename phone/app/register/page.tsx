@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { store } from "../_lib/client";
+import { isMock, store } from "../_lib/client";
 import { becomeCfo, cfoCredential, passkeySupport } from "../_lib/passkeys";
 import { useScreenContext } from "../_ui/AppShell";
 import { RegisterView } from "../_views/views";
@@ -16,7 +16,7 @@ export default function Register() {
   const [warn, setWarn] = useState<string | null>(null);
   const [env, setEnv] = useState({ device: "This device", https: false, secure: false });
   useEffect(() => {
-    setCred(cfoCredential()); setWarn(passkeySupport());
+    isMock().then((demo) => setCred(cfoCredential(demo))); setWarn(passkeySupport());
     setEnv({ device: deviceName(navigator.userAgent), https: window.location.protocol === "https:", secure: window.isSecureContext });
   }, []);
   useScreenContext(null, []);
@@ -28,5 +28,5 @@ export default function Register() {
         ? "This device already has a passkey for the CFO." : String(e?.message || e));
     } finally { setBusy(false); }
   };
-  return <RegisterView credential={cred} busy={busy} err={err} warn={warn} device={env.device} https={env.https} secure={env.secure} onCreate={go} />;
+  return <RegisterView credential={cred} busy={busy} err={err} warn={warn} device={env.device} https={env.https} secure={env.secure} onCreate={go} onRedo={() => { setCred(null); go(); }} />;
 }

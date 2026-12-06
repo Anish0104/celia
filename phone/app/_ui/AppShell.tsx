@@ -46,7 +46,17 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const known = useRef<Set<string> | null>(null);
   const appRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { isMock().then(setMockState); }, []);
+  useEffect(() => {
+    mockForced();   // store ?mock=0/1 before any redirect drops it
+    // every time the app is opened, on any of its own pages, start at the entrance (once per visit).
+    // Pages for other people (receipt, submit, pay, mirror, presenter) open directly.
+    let welcomed = true;
+    try { welcomed = sessionStorage.getItem("celia_welcomed") === "1"; } catch { /* private mode: skip it */ }
+    if (!welcomed && /^\/(register|approve(\/.*)?|trust|brief|call|customer\/.*)?$/.test(window.location.pathname)) {
+      window.location.replace(`/welcome${window.location.search}`); return;
+    }
+    isMock().then(setMockState);
+  }, []);
 
   // live alert: a new intent that needs approval appears (not while you're already on its card)
   const [allIntents, setAllIntents] = useState<Intent[]>([]);
